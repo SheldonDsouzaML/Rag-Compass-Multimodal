@@ -24,7 +24,7 @@ def evaluate_paired_query(
 
     started = perf_counter()
     baseline_results, baseline_stats = retriever.search(
-        question, chunks, top_k=top_k, candidate_limit=candidate_limit
+        question, chunks, top_k=candidate_limit, candidate_limit=candidate_limit
     )
     baseline_seconds = perf_counter() - started
     baseline_metrics = retrieval_metrics(

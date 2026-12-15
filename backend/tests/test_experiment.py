@@ -38,7 +38,7 @@ def test_paired_experiment_uses_same_gold_labels_and_reports_deltas(tmp_path):
         top_k=2, candidate_limit=10,
     )
 
-    assert result["baseline"]["retrieved_chunk_ids"]
+    assert len(result["baseline"]["retrieved_chunk_ids"]) == 2
     assert result["adaptive"]["retrieved_chunk_ids"]
     assert set(result["metric_delta"]) == set(result["baseline"]["metrics"])
     summary = summarize_paired_results([result])
