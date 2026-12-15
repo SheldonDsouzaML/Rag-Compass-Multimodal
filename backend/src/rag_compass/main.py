@@ -1,5 +1,6 @@
 """FastAPI application factory."""
 import logging
+import tempfile
 from pathlib import Path
 from fastapi import FastAPI, File, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
@@ -62,20 +63,41 @@ def create_app(
         if Path(filename).suffix.lower() != ".pdf":
             raise HTTPException(status_code=415, detail="Only PDF uploads are supported.")
         upload_limit = settings.max_upload_mb * 1024 * 1024
-        data = await file.read(upload_limit + 1)
-        if len(data) > upload_limit:
-            raise HTTPException(
-                status_code=413,
-                detail=f"PDF exceeds the configured {settings.max_upload_mb} MB upload limit.",
-            )
+        uploaded_bytes = 0
+        temporary_path: Path | None = None
         try:
-            result = await run_in_threadpool(document_service.ingest_pdf, filename, data)
+            # Stream the request body to disk. This avoids duplicating a large PDF
+            # in application memory before parsing and indexing it.
+            with tempfile.NamedTemporaryFile(
+                mode="wb", suffix=".pdf", prefix="upload-",
+                dir=settings.upload_dir, delete=False,
+            ) as temporary_file:
+                temporary_path = Path(temporary_file.name)
+                while chunk := await file.read(1024 * 1024):
+                    uploaded_bytes += len(chunk)
+                    if uploaded_bytes > upload_limit:
+                        raise HTTPException(
+                            status_code=413,
+                            detail=(
+                                f"PDF exceeds the configured "
+                                f"{settings.max_upload_mb} MB upload limit."
+                            ),
+                        )
+                    temporary_file.write(chunk)
+            result = await run_in_threadpool(
+                document_service.ingest_pdf, filename, temporary_path
+            )
+            return DocumentResponse(**result)
+        except HTTPException:
+            raise
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except RuntimeError as exc:
             logger.exception("Document indexing failed")
             raise HTTPException(status_code=503, detail="Document indexing failed.") from exc
-        return DocumentResponse(**result)
+        finally:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
 
     @app.get("/api/v1/documents")
     def list_documents():
