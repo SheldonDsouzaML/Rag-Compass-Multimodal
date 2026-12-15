@@ -13,7 +13,7 @@ Implemented: FastAPI API, page-aware PDF text extraction, page-bounded chunking,
 Remaining: run a local FastEmbed-backed PDF upload/query smoke test; create and manually verify a labelled evaluation set; record baseline metrics and parser limitations.
 
 ## M2 — Adaptive text retrieval
-**Status:** Initial rule-based planning slice implemented; evaluation and advanced strategies pending.
+**Status:** Initial rule-based planning and paired evaluation harness implemented; empirical evaluation pending.
 
 Implemented:
 - Deterministic single-/multi-document scope classification from the selected corpus.
@@ -21,13 +21,14 @@ Implemented:
 - Original question plus bounded keyword and conjunction-derived query variants.
 - Multi-query hybrid retrieval with RRF fusion.
 - Inspectable plan metadata in the API retrieval trace.
+- Paired M1-vs-M2 evaluation on identical labelled queries, corpus scope, embedding model, and top-K metrics.
+- Optional human-labelled scope/complexity accuracy and per-query error inspection.
 
 Remaining:
-- Add paired M1/M2 evaluation using identical labelled questions and retrieval budgets.
-- Measure query classification accuracy and retrieval quality; inspect false positives/negatives.
-- Add optional reranking only after establishing a baseline and selecting a reproducible model.
-- Compare rewrite/decomposition ablations and latency/cost.
-- Improve planner beyond brittle lexical cues only if evaluation supports it.
+- Run the paired experiment on a manually labelled corpus and report results with environment/commit metadata.
+- Inspect planner false positives/negatives and retrieval regressions.
+- Add reranking only after establishing measured baselines and selecting a reproducible model.
+- Compare rewrite/decomposition ablations and latency/cost over repeated trials.
 
 Exit criteria: inspectable plans, routing labels reviewed against a gold set, retrieval metrics compared to M1, and failure analysis documented.
 
@@ -80,4 +81,4 @@ Exit: end-to-end product works; automated checks pass; local/cloud modes documen
 
 ## Working rule
 
-A milestone is complete only when implementation, tests, documentation, and relevant evaluation are present. UI appearance alone is not completion.
+A milestone is complete only when implementation, tests, documentation, and relevant evaluation are present.
