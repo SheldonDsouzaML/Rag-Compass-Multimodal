@@ -8,8 +8,12 @@ def test_document_service_indexes_page_aware_chunks(tmp_path, monkeypatch, test_
     monkeypatch.setattr(
         "rag_compass.services.extract_multimodal_pdf",
         lambda data, asset_dir, max_pages, vision: (2, [
-            EvidenceElement("The first page describes gradient descent and optimization.", 1, "text", {}),
-            EvidenceElement("The second page describes evaluation metrics and results.", 2, "text", {}),
+            EvidenceElement(
+                "The first page describes gradient descent and optimization.", 1, "text", {}
+            ),
+            EvidenceElement(
+                "The second page describes evaluation metrics and results.", 2, "text", {}
+            ),
         ]),
     )
     store = SQLiteStore(tmp_path / "service.sqlite3")
