@@ -1,5 +1,3 @@
-import numpy as np
-
 from rag_compass.embeddings import FakeEmbedder
 from rag_compass.experiment import evaluate_paired_query, summarize_paired_results
 from rag_compass.query_planning import AdaptiveQueryPlanner
