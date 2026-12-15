@@ -65,7 +65,10 @@ class QueryService:
         default_top_k: int = 5, candidate_limit: int = 100,
     ) -> None:
         self.store, self.retriever, self.generator = store, HybridRetriever(embedder), generator
-        self.planner = AdaptiveQueryPlanner(rewriter=getattr(generator, "rewrite_queries", None))
+        self.planner = AdaptiveQueryPlanner(
+            rewriter=getattr(generator, "rewrite_queries", None),
+            classifier=getattr(generator, "classify_scope", None),
+        )
         self.default_top_k, self.candidate_limit = default_top_k, candidate_limit
 
     def answer(self, question: str, document_ids: list[str] | None, top_k: int) -> dict:
