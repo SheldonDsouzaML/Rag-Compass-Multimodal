@@ -91,7 +91,10 @@ def extract_multimodal_pdf(
     if not data:
         raise ValueError("The uploaded file is empty.")
     try:
-        document = fitz.open(str(data)) if isinstance(data, Path) else fitz.open(stream=data, filetype="pdf")
+        if isinstance(data, Path):
+            document = fitz.open(str(data))
+        else:
+            document = fitz.open(stream=data, filetype="pdf")
         if document.is_encrypted:
             raise ValueError("Password-protected PDFs are not supported.")
         if document.page_count == 0:
