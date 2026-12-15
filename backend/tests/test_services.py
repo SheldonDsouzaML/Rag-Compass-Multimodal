@@ -1,19 +1,16 @@
 from rag_compass.embeddings import FakeEmbedder
-from rag_compass.pdf_ingestion import ExtractedPDF
+from rag_compass.multimodal_ingestion import EvidenceElement
 from rag_compass.services import DocumentService, QueryService
 from rag_compass.storage import SQLiteStore
 
 
 def test_document_service_indexes_page_aware_chunks(tmp_path, monkeypatch, test_settings):
     monkeypatch.setattr(
-        "rag_compass.services.extract_pdf",
-        lambda data, max_pages: ExtractedPDF(
-            page_count=2,
-            pages=[
-                (1, "The first page describes gradient descent and optimization."),
-                (2, "The second page describes evaluation metrics and results."),
-            ],
-        ),
+        "rag_compass.services.extract_multimodal_pdf",
+        lambda data, asset_dir, max_pages, vision: (2, [
+            EvidenceElement("The first page describes gradient descent and optimization.", 1, "text", {}),
+            EvidenceElement("The second page describes evaluation metrics and results.", 2, "text", {}),
+        ]),
     )
     store = SQLiteStore(tmp_path / "service.sqlite3")
     service = DocumentService(test_settings, store, FakeEmbedder())
