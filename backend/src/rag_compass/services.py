@@ -7,7 +7,8 @@ from rag_compass.chunking import chunk_pages
 from rag_compass.config import Settings
 from rag_compass.embeddings import Embedder
 from rag_compass.pdf_ingestion import extract_pdf
-from rag_compass.retrieval import HybridRetriever
+from rag_compass.query_planning import AdaptiveQueryPlanner
+from rag_compass.retrieval import HybridRetriever, reciprocal_rank_fusion
 from rag_compass.storage import SQLiteStore
 
 
@@ -70,18 +71,38 @@ class QueryService:
     ) -> None:
         self.store = store
         self.retriever = HybridRetriever(embedder)
+        self.planner = AdaptiveQueryPlanner()
         self.generator = generator
         self.default_top_k = default_top_k
         self.candidate_limit = candidate_limit
 
     def answer(self, question: str, document_ids: list[str] | None, top_k: int) -> dict:
         chunks = self.store.get_chunks(document_ids)
-        results, retrieval_stats = self.retriever.search(
-            question,
-            chunks,
-            top_k=top_k or self.default_top_k,
-            candidate_limit=self.candidate_limit,
-        )
+        # Use only the selected corpus to determine whether this is a cross-document query.
+        selected_document_count = len({item["document_id"] for item in chunks})
+        plan = self.planner.plan(question, selected_document_count)
+        ranked_lists = []
+        retrieval_stats = []
+        candidates_by_id = {}
+        for planned_query in plan.queries:
+            results, stats = self.retriever.search(
+                planned_query,
+                chunks,
+                top_k=max(top_k or self.default_top_k, self.candidate_limit),
+                candidate_limit=self.candidate_limit,
+            )
+            ranked_lists.append([item["chunk_id"] for item in results])
+            retrieval_stats.append(stats)
+            candidates_by_id.update({item["chunk_id"]: item for item in results})
+
+        fused = reciprocal_rank_fusion(ranked_lists)
+        ordered_ids = sorted(fused, key=fused.get, reverse=True)[: top_k or self.default_top_k]
+        results = []
+        for chunk_id in ordered_ids:
+            item = candidates_by_id[chunk_id].copy()
+            item["score"] = float(fused[chunk_id])
+            results.append(item)
+
         answer = self.generator.generate(question, results)
         evidence = [
             {
@@ -91,8 +112,8 @@ class QueryService:
                 "page_number": item["page_number"],
                 "text": item["text"],
                 "score": item["score"],
-                "lexical_rank": item["lexical_rank"],
-                "dense_rank": item["dense_rank"],
+                "lexical_rank": item.get("lexical_rank"),
+                "dense_rank": item.get("dense_rank"),
             }
             for item in results
         ]
@@ -101,9 +122,12 @@ class QueryService:
             "generation_mode": self.generator.__class__.__name__,
             "evidence": evidence,
             "retrieval_trace": {
-                **retrieval_stats,
+                **plan.as_trace(),
                 "indexed_chunks": len(chunks),
                 "returned_evidence": len(evidence),
+                "retrieval_calls": len(plan.queries) if chunks else 0,
+                "lexical_candidates": max((s["lexical_candidates"] for s in retrieval_stats), default=0),
+                "dense_candidates": max((s["dense_candidates"] for s in retrieval_stats), default=0),
                 "fusion": "reciprocal_rank_fusion",
             },
         }
