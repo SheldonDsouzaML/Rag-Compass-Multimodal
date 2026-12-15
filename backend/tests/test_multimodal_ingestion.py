@@ -70,3 +70,15 @@ def test_table_text_keeps_row_and_column_boundaries():
     ])
     assert "Model | Accuracy | Latency" in rendered
     assert "Adaptive | 94% | 135 ms" in rendered
+
+
+def test_multimodal_extractor_can_disable_page_cap(tmp_path):
+    document = fitz.open()
+    document.new_page()
+    pdf_bytes = document.tobytes()
+    document.close()
+
+    page_count, elements = extract_multimodal_pdf(
+        pdf_bytes, tmp_path / "assets", max_pages=0
+    )
+    assert page_count == 1
