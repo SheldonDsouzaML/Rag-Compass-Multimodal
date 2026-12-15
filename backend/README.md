@@ -1,90 +1,52 @@
-# Backend — Adaptive RAG API
+# Backend — Adaptive Multimodal RAG API
 
-## Requirements and installation
+## Installation
 
-- Python 3.11 or 3.12.
-- CPU-capable machine for local embeddings; model weights download on first use.
-- Optional Ollama model or OpenAI-compatible endpoint for answer generation and model-assisted query preprocessing.
+Python 3.11 or 3.12 is required. Install from the repository root:
 
-From the repository root:
+    python -m venv .venv
+    source .venv/bin/activate
+    python -m pip install --upgrade pip
+    pip install -e "./backend[local,dev]"
 
-\`\`\`bash
-python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\\Scripts\\Activate.ps1
-python -m pip install --upgrade pip
-pip install -e "./backend[local,dev]"
-\`\`\`
+The default text embedding model is BAAI/bge-small-en-v1.5 via FastEmbed and ONNX Runtime. The first embedding call downloads model weights. Optional OCR support: install the OCR extra and the Tesseract system binary.
 
-The default embedding model is \`BAAI/bge-small-en-v1.5\` via FastEmbed/ONNX Runtime.
+    pip install -e "./backend[local,dev,ocr]"
 
 ## Run locally
 
-\`\`\`bash
-uvicorn rag_compass.main:app --app-dir backend/src --reload
-\`\`\`
+    uvicorn rag_compass.main:app --app-dir backend/src --reload
 
 API docs: http://127.0.0.1:8000/docs
 
-## Model providers
+## Provider configuration
 
-With \`GENERATION_PROVIDER=none\`, the service uses an evidence-only fallback. No generated synthesis is claimed.
+Generation and query preprocessing can use Ollama or an OpenAI-compatible chat endpoint. Figure descriptions can use an OpenAI-compatible vision model.
 
-Ollama:
+    GENERATION_PROVIDER=openai-compatible
+    OPENAI_COMPATIBLE_BASE_URL=https://your-provider.example/v1
+    OPENAI_COMPATIBLE_API_KEY=your-secret
+    GENERATION_MODEL=your-chat-model
+    VISION_MODEL=your-vision-capable-model
 
-\`\`\`env
-GENERATION_PROVIDER=ollama
-OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_MODEL=<your-installed-model>
-\`\`\`
+The vision model must accept image inputs in chat-completions requests. Keep secrets in a local untracked .env file. Without a vision model, embedded images are OCR'd when Tesseract is installed; otherwise the image remains stored and inspectable but its retrieval description is generic.
 
-OpenAI-compatible:
+## Ingestion and retrieval
 
-\`\`\`env
-GENERATION_PROVIDER=openai-compatible
-OPENAI_COMPATIBLE_BASE_URL=<endpoint-base-url>
-OPENAI_COMPATIBLE_API_KEY=<secret-if-required>
-GENERATION_MODEL=<model-name>
-\`\`\`
+PyMuPDF extracts page text and embedded raster images. pdfplumber extracts tables as row-preserving text. Figure assets are persisted under the configured data directory. A configured vision model describes figures; otherwise Tesseract OCR is attempted. Text, tables and descriptions are embedded with the text embedder and retrieved with hybrid BM25 plus dense similarity.
 
-Place secrets in an untracked local \`.env\` file.
-
-## PreQRAG-inspired query preprocessing
-
-The query service classifies the selected corpus as single-document or multi-document. When an LLM provider is configured, it then:
-- Rewrites a single-document question into a standalone retrieval-oriented query.
-- Decomposes a multi-document question into up to three focused sub-questions.
-- Preserves the original question, deduplicates variants, and caps the plan at four retrieval queries.
-- Runs hybrid BM25 + dense retrieval for each query and fuses rankings with Reciprocal Rank Fusion.
-
-The rewrite prompt requests structured JSON and explicitly forbids answering the question or inventing facts. Invalid provider output or provider errors fall back to deterministic query variants. The API exposes the selected strategy and planning reason in \`retrieval_trace\`. This is an implementation inspired by the method described in PreQRAG, not a reproduction of its full competition system.
+The PreQRAG-inspired planner classifies single- versus multi-document scope, rewrites or decomposes queries, retains the original question, bounds query variants and fuses results with Reciprocal Rank Fusion. This is an implementation inspired by the paper, not a reproduction of the complete competition system.
 
 ## API quick start
 
-\`\`\`bash
-curl -X POST http://127.0.0.1:8000/api/v1/documents -F "file=@./sample.pdf"
-curl http://127.0.0.1:8000/api/v1/documents
-curl -X POST http://127.0.0.1:8000/api/v1/query \\
-  -H "Content-Type: application/json" \\
-  -d '{"question":"Compare the methods used across two papers","top_k":5}'
-\`\`\`
+    curl -X POST http://127.0.0.1:8000/api/v1/documents -F "file=@./sample.pdf"
+    curl http://127.0.0.1:8000/api/v1/documents
+    curl -X POST http://127.0.0.1:8000/api/v1/query -H "Content-Type: application/json" -d '{"question":"Compare the methods used across two papers","top_k":5}'
 
 ## Docker
 
-From the repository root:
+From the repository root run docker compose up --build. Open the UI at http://localhost:3000 and API docs at http://localhost:8000/docs. Compose defaults to evidence-only generation and no vision model. Set provider environment variables to enable generated answers, query rewriting and figure descriptions.
 
-\`\`\`bash
-docker compose up --build
-\`\`\`
+## Evaluation and limitations
 
-Open the frontend at http://localhost:3000 and API docs at http://localhost:8000/docs. The first embedding request downloads the configured FastEmbed model. Docker currently starts the API with evidence-only generation; configure a model provider in the compose environment to enable generated answers and model-assisted preprocessing.
-
-## Evaluation
-
-Create a JSONL dataset with manually reviewed \`question\`, \`relevant_chunk_ids\`, and optional \`document_ids\`. See [evaluation data format](evaluation/README.md). The existing scripts report retrieval metrics, but meaningful performance claims require a representative, labelled corpus and paired runs. CI unit tests are software checks, not a model benchmark.
-
-## Current limitations
-
-- PDF text extraction only. OCR, figure/image extraction, table/chart parsing and multimodal embeddings are not implemented.
-- No claim-level citation verification or automated evidence-sufficiency loop.
-- SQLite and in-memory candidate retrieval are intended for a local/small-corpus prototype.
-- No authentication or tenant isolation; do not expose this service publicly.
+CI tests establish software correctness, not model quality. Retrieval quality claims require manually labelled relevance data and paired baseline-versus-adaptive runs. This version uses text embeddings for figure descriptions rather than native shared image-text embeddings. Scanned-page OCR, vector-graphic reconstruction, graph-based layout reasoning, calibrated evidence sufficiency and claim-level citation entailment remain future work. SQLite and in-memory retrieval target small local corpora. Authentication and tenant isolation are not included.
