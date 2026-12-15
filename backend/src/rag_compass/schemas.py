@@ -1,5 +1,4 @@
 """Typed API request and response models."""
-
 from pydantic import BaseModel, Field
 
 
@@ -24,6 +23,9 @@ class EvidenceItem(BaseModel):
     score: float
     lexical_rank: int | None = None
     dense_rank: int | None = None
+    modality: str = "text"
+    metadata: dict = Field(default_factory=dict)
+    asset_url: str | None = None
 
 
 class QueryResponse(BaseModel):
@@ -39,3 +41,4 @@ class DocumentResponse(BaseModel):
     page_count: int
     chunk_count: int
     status: str
+    modality_counts: dict[str, int] = Field(default_factory=dict)
