@@ -25,14 +25,13 @@ def _parse_query_list(content: str, scope: str) -> list[str]:
 
 def _scope_prompt(question: str) -> str:
     return (
-        'Classify the user's information need, not the number of files in the library. '
+        "Classify the user's information need, not the number of files in the library. "
         'Return JSON only: {"scope":"single_document"} or '
         '{"scope":"multi_document"}. Choose multi_document only when answering requires '
-        'synthesizing or comparing information across multiple documents. If the question '
-        'refers to one named paper, this paper, or a single study, choose single_document. '
+        "synthesizing or comparing information across multiple documents. If the question "
+        "refers to one named paper, this paper, or a single study, choose single_document. "
         "Do not answer the question.\\n\\nQUESTION:\\n" + question
     )
-
 
 def _parse_scope(content: str) -> str:
     payload = json.loads(content)
