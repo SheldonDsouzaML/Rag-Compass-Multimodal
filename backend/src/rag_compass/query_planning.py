@@ -1,5 +1,11 @@
-"""Deterministic, inspectable query planning for the adaptive text baseline."""
+"""Question-aware query planning inspired by the PreQRAG approach.
 
+The planner classifies corpus scope, then rewrites single-document questions or
+decomposes multi-document questions. A deterministic fallback keeps the service
+usable without an LLM provider and makes planning reproducible in tests.
+"""
+
+from collections.abc import Callable
 from dataclasses import dataclass
 import re
 
@@ -15,11 +21,12 @@ _MULTI_HOP_MARKERS = (
     "compare", "comparison", "relationship", "difference", "impact", "across",
     "both", "and then", "how does", "why does",
 )
+QueryRewriter = Callable[[str, str], list[str]]
 
 
 @dataclass(frozen=True)
 class QueryPlan:
-    """A small rule-based plan; deliberately avoids opaque model decisions."""
+    """Inspectable preprocessing and retrieval plan."""
 
     scope: str
     complexity: str
@@ -38,7 +45,32 @@ class QueryPlan:
 
 
 class AdaptiveQueryPlanner:
-    """Build conservative query variants from question text and corpus scope."""
+    """PreQRAG-style classifier and targeted query transformer."""
+
+    def __init__(self, rewriter: QueryRewriter | None = None, max_queries: int = 4):
+        self.rewriter = rewriter
+        self.max_queries = max(1, min(max_queries, 4))
+
+    def _fallback_queries(self, question: str, complexity: str) -> list[str]:
+        lowered = question.lower()
+        terms = [
+            token for token in _TOKEN.findall(lowered)
+            if token not in _STOPWORDS and len(token) > 2
+        ]
+        keyword_query = " ".join(dict.fromkeys(terms))
+        queries = [question]
+        if len(terms) >= 3 and keyword_query.lower() != lowered:
+            queries.append(keyword_query)
+        if complexity == "multi_hop":
+            parts = re.split(r"\\b(?:and then|and)\\b", question, flags=re.IGNORECASE)
+            for part in parts:
+                part_terms = [
+                    token for token in _TOKEN.findall(part.lower())
+                    if token not in _STOPWORDS and len(token) > 2
+                ]
+                if len(part_terms) >= 2:
+                    queries.append(" ".join(part_terms))
+        return list(dict.fromkeys(queries))[: self.max_queries]
 
     def plan(self, question: str, document_count: int) -> QueryPlan:
         normalized = " ".join(question.split())
@@ -46,36 +78,33 @@ class AdaptiveQueryPlanner:
         scope = "multi_document" if document_count > 1 else "single_document"
         markers = [marker for marker in _MULTI_HOP_MARKERS if marker in lowered]
         complexity = "multi_hop" if markers else "single_hop"
+        queries = self._fallback_queries(normalized, complexity)
+        strategy = "deterministic_fallback"
 
-        queries = [normalized]
-        terms = [
-            token for token in _TOKEN.findall(lowered)
-            if token not in _STOPWORDS and len(token) > 2
-        ]
-        keyword_query = " ".join(dict.fromkeys(terms))
-        # A keyword-focused variant is only useful when it materially differs.
-        if len(terms) >= 3 and keyword_query.lower() != lowered:
-            queries.append(keyword_query)
-
-        if complexity == "multi_hop" and len(terms) >= 4:
-            # Split on explicit conjunctions only; never fabricate sub-questions.
-            parts = re.split(r"\b(?:and then|and)\b", normalized, flags=re.IGNORECASE)
-            for part in parts:
-                part = part.strip(" ,.?")
-                part_terms = [
-                    token for token in _TOKEN.findall(part.lower())
-                    if token not in _STOPWORDS and len(token) > 2
+        if self.rewriter is not None:
+            try:
+                transformed = self.rewriter(normalized, scope)
+                cleaned = [
+                    " ".join(query.split())
+                    for query in transformed
+                    if isinstance(query, str) and query.strip()
                 ]
-                if len(part_terms) >= 2:
-                    candidate = " ".join(part_terms)
-                    if candidate not in queries:
-                        queries.append(candidate)
+                if cleaned:
+                    queries = list(dict.fromkeys([normalized, *cleaned]))[: self.max_queries]
+                    strategy = (
+                        "preqrag_decompose" if scope == "multi_document"
+                        else "preqrag_rewrite"
+                    )
+            except Exception:
+                # Query preprocessing is an optimization, not a single point of failure.
+                strategy = "deterministic_fallback_after_rewrite_error"
 
-        # Bound work and preserve deterministic order.
-        queries = list(dict.fromkeys(queries))[:4]
+        if scope == "multi_document" and len(queries) > 1:
+            complexity = "multi_hop"
         reason = (
-            f"{scope} corpus; {complexity} cues: "
-            + (", ".join(markers) if markers else "no multi-hop marker")
+            f"{scope} corpus; {complexity}; "
+            f"{'model-assisted targeted preprocessing' if strategy.startswith('preqrag') else 'rule-based fallback'}"
         )
-        strategy = "multi_query_rrf" if len(queries) > 1 else "single_pass"
+        if markers:
+            reason += f"; question cues: {', '.join(markers)}"
         return QueryPlan(scope, complexity, strategy, queries, reason)
