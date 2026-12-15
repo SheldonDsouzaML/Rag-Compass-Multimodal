@@ -1,9 +1,4 @@
-"""Question-aware query planning inspired by the PreQRAG approach.
-
-The planner classifies corpus scope, then rewrites single-document questions or
-decomposes multi-document questions. A deterministic fallback keeps the service
-usable without an LLM provider and makes planning reproducible in tests.
-"""
+"""Question-aware query planning inspired by the PreQRAG approach."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -45,24 +40,23 @@ class QueryPlan:
 
 
 class AdaptiveQueryPlanner:
-    """PreQRAG-style classifier and targeted query transformer."""
+    """Classify corpus scope, then rewrite or decompose the user's question."""
 
     def __init__(self, rewriter: QueryRewriter | None = None, max_queries: int = 4):
         self.rewriter = rewriter
         self.max_queries = max(1, min(max_queries, 4))
 
     def _fallback_queries(self, question: str, complexity: str) -> list[str]:
-        lowered = question.lower()
         terms = [
-            token for token in _TOKEN.findall(lowered)
+            token for token in _TOKEN.findall(question.lower())
             if token not in _STOPWORDS and len(token) > 2
         ]
         keyword_query = " ".join(dict.fromkeys(terms))
         queries = [question]
-        if len(terms) >= 3 and keyword_query.lower() != lowered:
+        if len(terms) >= 3 and keyword_query.lower() != question.lower():
             queries.append(keyword_query)
         if complexity == "multi_hop":
-            parts = re.split(r"\\b(?:and then|and)\\b", question, flags=re.IGNORECASE)
+            parts = re.split(r"\b(?:and then|and)\b", question, flags=re.IGNORECASE)
             for part in parts:
                 part_terms = [
                     token for token in _TOKEN.findall(part.lower())
@@ -96,7 +90,6 @@ class AdaptiveQueryPlanner:
                         else "preqrag_rewrite"
                     )
             except Exception:
-                # Query preprocessing is an optimization, not a single point of failure.
                 strategy = "deterministic_fallback_after_rewrite_error"
 
         if scope == "multi_document" and len(queries) > 1:

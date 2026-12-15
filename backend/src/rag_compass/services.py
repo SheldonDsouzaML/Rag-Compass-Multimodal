@@ -27,24 +27,19 @@ class DocumentService:
         )
         if not chunks:
             raise ValueError("No searchable text chunks were extracted from the PDF.")
-
         vectors = self.embedder.embed([item.text for item in chunks])
         if len(vectors) != len(chunks):
             raise RuntimeError("Embedding provider returned an unexpected number of vectors.")
-
         document_id = str(uuid.uuid4())
         stored_chunks = []
         for index, (chunk, vector) in enumerate(zip(chunks, vectors, strict=True)):
-            stored_chunks.append(
-                {
-                    "chunk_id": str(uuid.uuid4()),
-                    "page_number": chunk.page_number,
-                    "chunk_index": index,
-                    "text": chunk.text,
-                    "embedding": vector.astype(float).tolist(),
-                }
-            )
-
+            stored_chunks.append({
+                "chunk_id": str(uuid.uuid4()),
+                "page_number": chunk.page_number,
+                "chunk_index": index,
+                "text": chunk.text,
+                "embedding": vector.astype(float).tolist(),
+            })
         self.store.add_document(
             document_id=document_id,
             filename=Path(filename).name,
@@ -71,14 +66,15 @@ class QueryService:
     ) -> None:
         self.store = store
         self.retriever = HybridRetriever(embedder)
-        self.planner = AdaptiveQueryPlanner()
         self.generator = generator
+        self.planner = AdaptiveQueryPlanner(
+            rewriter=getattr(generator, "rewrite_queries", None)
+        )
         self.default_top_k = default_top_k
         self.candidate_limit = candidate_limit
 
     def answer(self, question: str, document_ids: list[str] | None, top_k: int) -> dict:
         chunks = self.store.get_chunks(document_ids)
-        # Use only the selected corpus to determine whether this is a cross-document query.
         selected_document_count = len({item["document_id"] for item in chunks})
         plan = self.planner.plan(question, selected_document_count)
         ranked_lists = []
@@ -94,7 +90,6 @@ class QueryService:
             ranked_lists.append([item["chunk_id"] for item in results])
             retrieval_stats.append(stats)
             candidates_by_id.update({item["chunk_id"]: item for item in results})
-
         fused = reciprocal_rank_fusion(ranked_lists)
         ordered_ids = sorted(fused, key=fused.get, reverse=True)[: top_k or self.default_top_k]
         results = []
@@ -102,7 +97,6 @@ class QueryService:
             item = candidates_by_id[chunk_id].copy()
             item["score"] = float(fused[chunk_id])
             results.append(item)
-
         answer = self.generator.generate(question, results)
         evidence = [
             {
@@ -127,10 +121,10 @@ class QueryService:
                 "returned_evidence": len(evidence),
                 "retrieval_calls": len(plan.queries) if chunks else 0,
                 "lexical_candidates": max(
-                    (s["lexical_candidates"] for s in retrieval_stats), default=0
+                    (stats["lexical_candidates"] for stats in retrieval_stats), default=0
                 ),
                 "dense_candidates": max(
-                    (s["dense_candidates"] for s in retrieval_stats), default=0
+                    (stats["dense_candidates"] for stats in retrieval_stats), default=0
                 ),
                 "fusion": "reciprocal_rank_fusion",
             },
