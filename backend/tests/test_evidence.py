@@ -3,7 +3,8 @@ from rag_compass.evidence import assess_evidence_sufficiency, validate_citation_
 
 def test_invalid_citation_references_are_flagged():
     valid_id = "12345678-1234-1234-1234-123456789012"
-    answer = f"Supported claim [{valid_id}]. Unsupported claim [87654321-4321-4321-4321-210987654321]."
+    invalid_id = "87654321-4321-4321-4321-210987654321"
+    answer = f"Supported claim [{valid_id}]. Unsupported claim [{invalid_id}]."
     checked, counts = validate_citation_references(answer, {valid_id})
     assert "[unverified citation]" in checked
     assert counts == {"valid_citations": 1, "invalid_citations": 1}
