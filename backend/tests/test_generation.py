@@ -44,3 +44,33 @@ def test_scope_parser_accepts_only_supported_labels():
     assert _parse_scope('{"scope":"multi_document"}') == "multi_document"
     with pytest.raises(ValueError):
         _parse_scope('{"scope":"unknown"}')
+
+
+
+def test_ollama_classifier_and_rewriter_use_structured_responses(monkeypatch):
+    from rag_compass.generation import OllamaGenerator
+
+    responses = iter([
+        {"response": '{"scope":"multi_document"}'},
+        {"response": '{"sub_questions":["Compare training data quality"]}'},
+    ])
+
+    class FakeResponse:
+        def __init__(self, payload):
+            self.payload = payload
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self.payload
+
+    monkeypatch.setattr(
+        "rag_compass.generation.httpx.post",
+        lambda *args, **kwargs: FakeResponse(next(responses)),
+    )
+    generator = OllamaGenerator("http://localhost:11434", "test-model")
+    assert generator.classify_scope("Compare these papers") == "multi_document"
+    assert generator.rewrite_queries("Compare these papers", "multi_document") == [
+        "Compare training data quality"
+    ]
