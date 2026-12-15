@@ -7,10 +7,9 @@ def _pdf_with_text_and_image() -> bytes:
     document = fitz.open()
     page = document.new_page()
     page.insert_text((72, 72), "A chart reports model accuracy across experiments.")
-    image = bytes.fromhex(
-        "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
-        "0000000b49444154789c636000020000050001a5f645400000000049454e44ae426082"
-    )
+    pixmap = fitz.Pixmap(fitz.csRGB, fitz.IRect(0, 0, 8, 8), False)
+    pixmap.clear_with(220)
+    image = pixmap.tobytes("png")
     page.insert_image(fitz.Rect(72, 100, 100, 128), stream=image)
     result = document.tobytes()
     document.close()
