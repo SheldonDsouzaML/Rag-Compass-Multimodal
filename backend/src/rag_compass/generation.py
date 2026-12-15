@@ -85,7 +85,10 @@ class OllamaGenerator:
     def classify_scope(self, question: str) -> str:
         response = httpx.post(
             f"{self.base_url}/api/generate",
-            json={"model": self.model, "prompt": _scope_prompt(question), "stream": False},
+            json={
+                "model": self.model, "prompt": _scope_prompt(question),
+                "stream": False, "format": "json",
+            },
             timeout=self.timeout,
         )
         response.raise_for_status()
@@ -94,7 +97,10 @@ class OllamaGenerator:
     def rewrite_queries(self, question: str, scope: str) -> list[str]:
         response = httpx.post(
             f"{self.base_url}/api/generate",
-            json={"model": self.model, "prompt": _query_prompt(question, scope), "stream": False},
+            json={
+                "model": self.model, "prompt": _query_prompt(question, scope),
+                "stream": False, "format": "json",
+            },
             timeout=self.timeout,
         )
         response.raise_for_status()
