@@ -56,3 +56,24 @@ def test_rewriter_failure_falls_back_without_breaking_query():
     plan = AdaptiveQueryPlanner(rewriter=fail).plan("What is PCA?", document_count=1)
     assert plan.strategy == "deterministic_fallback_after_rewrite_error"
     assert plan.queries[0] == "What is PCA?"
+
+
+
+def test_model_classifier_uses_question_scope_not_library_size():
+    planner = AdaptiveQueryPlanner(
+        classifier=lambda question: "single_document",
+        rewriter=lambda question, scope: [f"retrieval query for {scope}"],
+    )
+    plan = planner.plan("According to this paper, what is the main result?", document_count=8)
+    assert plan.scope == "single_document"
+    assert plan.strategy == "preqrag_rewrite"
+
+
+def test_model_classifier_can_route_multi_document_question():
+    planner = AdaptiveQueryPlanner(
+        classifier=lambda question: "multi_document",
+        rewriter=lambda question, scope: ["focused comparison sub-question"],
+    )
+    plan = planner.plan("What does this study conclude?", document_count=1)
+    assert plan.scope == "multi_document"
+    assert plan.strategy == "preqrag_decompose"
