@@ -23,6 +23,25 @@ def _parse_query_list(content: str, scope: str) -> list[str]:
     ]
 
 
+def _scope_prompt(question: str) -> str:
+    return (
+        'Classify the user's information need, not the number of files in the library. '
+        'Return JSON only: {"scope":"single_document"} or '
+        '{"scope":"multi_document"}. Choose multi_document only when answering requires '
+        'synthesizing or comparing information across multiple documents. If the question '
+        'refers to one named paper, this paper, or a single study, choose single_document. '
+        "Do not answer the question.\\n\\nQUESTION:\\n" + question
+    )
+
+
+def _parse_scope(content: str) -> str:
+    payload = json.loads(content)
+    scope = payload.get("scope") if isinstance(payload, dict) else None
+    if scope not in {"single_document", "multi_document"}:
+        raise ValueError("Classifier returned an invalid question scope.")
+    return scope
+
+
 def _query_prompt(question: str, scope: str) -> str:
     if scope == "multi_document":
         instruction = (
@@ -62,6 +81,15 @@ class OllamaGenerator:
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.timeout = timeout
+
+    def classify_scope(self, question: str) -> str:
+        response = httpx.post(
+            f"{self.base_url}/api/generate",
+            json={"model": self.model, "prompt": _scope_prompt(question), "stream": False},
+            timeout=self.timeout,
+        )
+        response.raise_for_status()
+        return _parse_scope(response.json().get("response", ""))
 
     def rewrite_queries(self, question: str, scope: str) -> list[str]:
         response = httpx.post(
@@ -124,6 +152,9 @@ class OpenAICompatibleGenerator:
         if not isinstance(content, str) or not content.strip():
             raise RuntimeError("The generation provider returned an empty response.")
         return content.strip()
+
+    def classify_scope(self, question: str) -> str:
+        return _parse_scope(self._chat([{"role": "user", "content": _scope_prompt(question)}]))
 
     def rewrite_queries(self, question: str, scope: str) -> list[str]:
         content = self._chat([{"role": "user", "content": _query_prompt(question, scope)}])
