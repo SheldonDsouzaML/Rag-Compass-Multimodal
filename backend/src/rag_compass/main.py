@@ -61,9 +61,13 @@ def create_app(
         filename = Path(file.filename or "upload.pdf").name
         if Path(filename).suffix.lower() != ".pdf":
             raise HTTPException(status_code=415, detail="Only PDF uploads are supported.")
-        data = await file.read(settings.max_upload_mb * 1024 * 1024 + 1)
-        if len(data) > settings.max_upload_mb * 1024 * 1024:
-            raise HTTPException(status_code=413, detail="Uploaded PDF exceeds the size limit.")
+        upload_limit = settings.max_upload_mb * 1024 * 1024
+        data = await file.read(upload_limit + 1)
+        if len(data) > upload_limit:
+            raise HTTPException(
+                status_code=413,
+                detail=f"PDF exceeds the configured {settings.max_upload_mb} MB upload limit.",
+            )
         try:
             result = await run_in_threadpool(document_service.ingest_pdf, filename, data)
         except ValueError as exc:
