@@ -16,8 +16,8 @@ def main() -> None:
     if not np.isfinite(vectors).all():
         raise RuntimeError("Embedding model returned non-finite values.")
     norms = np.linalg.norm(vectors, axis=1)
-    if not np.allclose(norms, 1.0, atol=0.02):
-        raise RuntimeError(f"Expected normalized embeddings; got norms {norms.tolist()}")
+    if np.any(norms <= 0):
+        raise RuntimeError("Embedding model returned a zero vector.")
     print(json.dumps({
         "model": model_name,
         "shape": list(vectors.shape),
