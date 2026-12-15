@@ -1,5 +1,4 @@
-"""Question-aware query planning inspired by the PreQRAG approach."""
-
+"""Question-aware query planning inspired by PreQRAG."""
 from collections.abc import Callable
 from dataclasses import dataclass
 import re
@@ -14,15 +13,19 @@ _STOPWORDS = {
 }
 _MULTI_HOP_MARKERS = (
     "compare", "comparison", "relationship", "difference", "impact", "across",
-    "both", "and then", "how does", "why does",
+    "both", "and then", "how does", "why does", "between the papers",
+    "across the papers", "each paper", "multiple studies",
+)
+_SINGLE_SCOPE_MARKERS = (
+    "this paper", "the paper", "this document", "the document",
+    "according to the paper", "in this study", "in the paper",
 )
 QueryRewriter = Callable[[str, str], list[str]]
+ScopeClassifier = Callable[[str], str]
 
 
 @dataclass(frozen=True)
 class QueryPlan:
-    """Inspectable preprocessing and retrieval plan."""
-
     scope: str
     complexity: str
     strategy: str
@@ -40,11 +43,25 @@ class QueryPlan:
 
 
 class AdaptiveQueryPlanner:
-    """Classify corpus scope, then rewrite or decompose the user's question."""
+    """Classify the question, then rewrite or decompose it for retrieval."""
 
-    def __init__(self, rewriter: QueryRewriter | None = None, max_queries: int = 4):
+    def __init__(
+        self,
+        rewriter: QueryRewriter | None = None,
+        classifier: ScopeClassifier | None = None,
+        max_queries: int = 4,
+    ):
         self.rewriter = rewriter
+        self.classifier = classifier
         self.max_queries = max(1, min(max_queries, 4))
+
+    def _fallback_scope(self, question: str, document_count: int) -> str:
+        lowered = question.lower()
+        if any(marker in lowered for marker in _MULTI_HOP_MARKERS):
+            return "multi_document"
+        if any(marker in lowered for marker in _SINGLE_SCOPE_MARKERS):
+            return "single_document"
+        return "multi_document" if document_count > 1 else "single_document"
 
     def _fallback_queries(self, question: str, complexity: str) -> list[str]:
         terms = [
@@ -69,12 +86,20 @@ class AdaptiveQueryPlanner:
     def plan(self, question: str, document_count: int) -> QueryPlan:
         normalized = " ".join(question.split())
         lowered = normalized.lower()
-        scope = "multi_document" if document_count > 1 else "single_document"
         markers = [marker for marker in _MULTI_HOP_MARKERS if marker in lowered]
-        complexity = "multi_hop" if markers else "single_hop"
-        queries = self._fallback_queries(normalized, complexity)
+        scope = self._fallback_scope(normalized, document_count)
         strategy = "deterministic_fallback"
+        if self.classifier is not None:
+            try:
+                classified = self.classifier(normalized)
+                if classified in {"single_document", "multi_document"}:
+                    scope = classified
+                    strategy = "model_classified"
+            except Exception:
+                strategy = "deterministic_fallback_after_classification_error"
 
+        complexity = "multi_hop" if markers or scope == "multi_document" else "single_hop"
+        queries = self._fallback_queries(normalized, complexity)
         if self.rewriter is not None:
             try:
                 transformed = self.rewriter(normalized, scope)
@@ -92,14 +117,10 @@ class AdaptiveQueryPlanner:
             except Exception:
                 strategy = "deterministic_fallback_after_rewrite_error"
 
-        if scope == "multi_document" and len(queries) > 1:
-            complexity = "multi_hop"
-        preprocessing = (
-            "model-assisted targeted preprocessing"
-            if strategy.startswith("preqrag")
-            else "rule-based fallback"
+        reason = (
+            f"{scope} question; {complexity}; "
+            f"{'model-assisted targeted preprocessing' if strategy.startswith('preqrag') else 'classified with fallback query variants'}"
         )
-        reason = f"{scope} corpus; {complexity}; {preprocessing}"
         if markers:
             reason += f"; question cues: {', '.join(markers)}"
         return QueryPlan(scope, complexity, strategy, queries, reason)
