@@ -16,6 +16,10 @@ _MULTI_HOP_MARKERS = (
     "both", "and then", "how does", "why does", "between the papers",
     "across the papers", "each paper", "multiple studies",
 )
+_MULTI_SCOPE_MARKERS = (
+    "compare", "comparison", "between", "across", "both papers",
+    "these papers", "multiple documents", "across studies", "each paper",
+)
 _SINGLE_SCOPE_MARKERS = (
     "this paper", "the paper", "this document", "the document",
     "according to the paper", "in this study", "in the paper",
@@ -57,7 +61,7 @@ class AdaptiveQueryPlanner:
 
     def _fallback_scope(self, question: str, document_count: int) -> str:
         lowered = question.lower()
-        if any(marker in lowered for marker in _MULTI_HOP_MARKERS):
+        if any(marker in lowered for marker in _MULTI_SCOPE_MARKERS):
             return "multi_document"
         if any(marker in lowered for marker in _SINGLE_SCOPE_MARKERS):
             return "single_document"
