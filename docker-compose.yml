@@ -11,6 +11,10 @@ services:
       OPENAI_COMPATIBLE_API_KEY: \${OPENAI_COMPATIBLE_API_KEY:-}
       GENERATION_MODEL: \${GENERATION_MODEL:-}
       VISION_MODEL: \${VISION_MODEL:-}
+      # Use distinct override names so stale MAX_PDF_PAGES values in old .env files
+      # cannot silently restore the previous 500-page restriction.
+      MAX_PDF_PAGES: \${PDF_PAGE_LIMIT:-0}
+      MAX_UPLOAD_MB: \${PDF_UPLOAD_LIMIT_MB:-1024}
     volumes:
       - rag_compass_data:/app/data
     ports:
