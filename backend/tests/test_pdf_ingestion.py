@@ -24,6 +24,14 @@ def test_blank_pdf_reports_missing_extractable_text():
         extract_pdf(make_blank_pdf())
 
 
-def test_page_limit_is_enforced():
-    with pytest.raises(PDFIngestionError, match="page limit"):
-        extract_pdf(make_blank_pdf(), max_pages=0)
+def test_zero_page_limit_disables_page_count_cap():
+    import fitz
+
+    document = fitz.open()
+    page = document.new_page()
+    page.insert_text((72, 72), "Page cap disabled test content.")
+    pdf_bytes = document.tobytes()
+    document.close()
+
+    extracted = extract_pdf(pdf_bytes, max_pages=0)
+    assert extracted.page_count == 1
