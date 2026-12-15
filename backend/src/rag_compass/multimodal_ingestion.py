@@ -84,14 +84,14 @@ def _ocr_image(image_bytes: bytes) -> str:
 
 
 def extract_multimodal_pdf(
-    data: bytes, asset_dir: Path, max_pages: int = 500,
+    data: bytes | Path, asset_dir: Path, max_pages: int = 0,
     vision_describer: VisionDescriber | None = None,
 ) -> tuple[int, list[EvidenceElement]]:
     """Extract page text, table structures and embedded images from a PDF."""
     if not data:
         raise ValueError("The uploaded file is empty.")
     try:
-        document = fitz.open(stream=data, filetype="pdf")
+        document = fitz.open(str(data)) if isinstance(data, Path) else fitz.open(stream=data, filetype="pdf")
         if document.is_encrypted:
             raise ValueError("Password-protected PDFs are not supported.")
         if document.page_count == 0:
@@ -154,7 +154,7 @@ def extract_multimodal_pdf(
                      "description": description, "ocr_text": ocr_text},
                     asset_name,
                 ))
-        with pdfplumber.open(BytesIO(data)) as pdf:
+        with pdfplumber.open(str(data) if isinstance(data, Path) else BytesIO(data)) as pdf:
             for page_index, page in enumerate(pdf.pages, start=1):
                 for table_index, table in enumerate(page.extract_tables() or [], start=1):
                     table_text = _table_to_text(table)
