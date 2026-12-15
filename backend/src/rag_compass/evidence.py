@@ -33,5 +33,8 @@ def assess_evidence_sufficiency(
         if document_count < 2:
             return "partial", "Multi-document question has evidence from fewer than two documents."
     if lexical_candidates == 0:
-        return "provisional", "Evidence is semantic-only; inspect source passages before relying on it."
+        return (
+            "provisional",
+            "Evidence is semantic-only; inspect source passages before relying on it.",
+        )
     return "retrieved", "Evidence passages were retrieved; semantic claim support is not verified."
