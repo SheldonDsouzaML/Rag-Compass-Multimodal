@@ -45,7 +45,6 @@ class SQLiteStore:
                     metadata_json TEXT NOT NULL DEFAULT '{}', asset_path TEXT
                 );
                 CREATE INDEX IF NOT EXISTS idx_chunks_document ON chunks(document_id);
-                CREATE INDEX IF NOT EXISTS idx_chunks_modality ON chunks(modality);
             """)
             columns = {row["name"] for row in db.execute("PRAGMA table_info(chunks)")}
             for name, statement in {
@@ -57,6 +56,9 @@ class SQLiteStore:
             }.items():
                 if name not in columns:
                     db.execute(statement)
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_chunks_modality ON chunks(modality)"
+            )
 
     def add_document(
         self, document_id: str, filename: str, page_count: int, chunks: list[dict[str, Any]]
