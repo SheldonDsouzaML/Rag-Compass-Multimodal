@@ -94,10 +94,12 @@ class AdaptiveQueryPlanner:
 
         if scope == "multi_document" and len(queries) > 1:
             complexity = "multi_hop"
-        reason = (
-            f"{scope} corpus; {complexity}; "
-            f"{'model-assisted targeted preprocessing' if strategy.startswith('preqrag') else 'rule-based fallback'}"
+        preprocessing = (
+            "model-assisted targeted preprocessing"
+            if strategy.startswith("preqrag")
+            else "rule-based fallback"
         )
+        reason = f"{scope} corpus; {complexity}; {preprocessing}"
         if markers:
             reason += f"; question cues: {', '.join(markers)}"
         return QueryPlan(scope, complexity, strategy, queries, reason)
