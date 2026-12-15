@@ -1,0 +1,19 @@
+services:
+  backend:
+    build: ./backend
+    environment:
+      DATA_DIR: /app/data
+      DATABASE_PATH: /app/data/rag_compass.sqlite3
+      GENERATION_PROVIDER: none
+    volumes:
+      - rag_compass_data:/app/data
+    ports:
+      - "8000:8000"
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+volumes:
+  rag_compass_data:
