@@ -1,37 +1,26 @@
 """Application settings loaded from environment variables."""
-
 from functools import lru_cache
 from pathlib import Path
-
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Runtime configuration; secrets are read from the environment, never source control."""
-
-    model_config = SettingsConfigDict(
-        env_file=".env",
-        env_file_encoding="utf-8",
-        extra="ignore",
-    )
-
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
     app_name: str = "RAG-Compass Multimodal"
     app_env: str = "development"
     log_level: str = "INFO"
     data_dir: Path = Path("data")
     database_path: Path = Path("data/rag_compass.sqlite3")
-
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dimension: int = 384
     embedding_provider: str = "fastembed"
-
     generation_provider: str = "none"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = ""
     openai_compatible_base_url: str = ""
     openai_compatible_api_key: str = ""
     generation_model: str = ""
-
+    vision_model: str = ""
     max_upload_mb: int = 50
     max_pdf_pages: int = 500
     chunk_size: int = 900
@@ -42,6 +31,10 @@ class Settings(BaseSettings):
     @property
     def upload_dir(self) -> Path:
         return self.data_dir / "uploads"
+
+    @property
+    def asset_dir(self) -> Path:
+        return self.data_dir / "assets"
 
 
 @lru_cache
