@@ -105,9 +105,8 @@ def summarize_paired_results(rows: list[dict[str, Any]]) -> dict[str, Any]:
         ) / len(rows),
     }
     for label, field in (("scope", "gold_scope"), ("complexity", "gold_complexity")):
-        labelled = [row for row in rows if row[field] in {"single_document", "multi_document"}] if label == "scope" else [
-            row for row in rows if row[field] in {"single_hop", "multi_hop"}
-        ]
+        allowed = {"single_document", "multi_document"} if label == "scope" else {"single_hop", "multi_hop"}
+        labelled = [row for row in rows if row[field] in allowed]
         if labelled:
             key = "query_scope" if label == "scope" else "query_complexity"
             summary[f"{label}_classification_accuracy"] = sum(
