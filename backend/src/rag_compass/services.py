@@ -1,12 +1,10 @@
-"""Application services for document ingestion and question answering."""
-
+"""Application services for multimodal ingestion and evidence retrieval."""
 import uuid
 from pathlib import Path
-
 from rag_compass.chunking import chunk_pages
 from rag_compass.config import Settings
 from rag_compass.embeddings import Embedder
-from rag_compass.pdf_ingestion import extract_pdf
+from rag_compass.multimodal_ingestion import VisionDescriber, extract_multimodal_pdf
 from rag_compass.query_planning import AdaptiveQueryPlanner
 from rag_compass.retrieval import HybridRetriever, reciprocal_rank_fusion
 from rag_compass.storage import SQLiteStore
@@ -14,118 +12,104 @@ from rag_compass.storage import SQLiteStore
 
 class DocumentService:
     def __init__(self, settings: Settings, store: SQLiteStore, embedder: Embedder) -> None:
-        self.settings = settings
-        self.store = store
-        self.embedder = embedder
+        self.settings, self.store, self.embedder = settings, store, embedder
+        self.vision = (
+            VisionDescriber(settings.openai_compatible_base_url, settings.vision_model,
+                            settings.openai_compatible_api_key)
+            if settings.vision_model and settings.openai_compatible_base_url else None
+        )
 
     def ingest_pdf(self, filename: str, data: bytes) -> dict:
-        extracted = extract_pdf(data, max_pages=self.settings.max_pdf_pages)
-        chunks = chunk_pages(
-            extracted.pages,
-            chunk_size=self.settings.chunk_size,
-            overlap=self.settings.chunk_overlap,
+        page_count, elements = extract_multimodal_pdf(
+            data, self.settings.asset_dir, self.settings.max_pdf_pages, self.vision
         )
-        if not chunks:
-            raise ValueError("No searchable text chunks were extracted from the PDF.")
-        vectors = self.embedder.embed([item.text for item in chunks])
-        if len(vectors) != len(chunks):
+        pages = [(e.page_number, e.text) for e in elements if e.modality == "text"]
+        chunks = chunk_pages(
+            pages, chunk_size=self.settings.chunk_size, overlap=self.settings.chunk_overlap
+        )
+        prepared = [{
+            "text": c.text, "page_number": c.page_number, "modality": "text",
+            "metadata": {"chunk_index": c.chunk_index}, "asset_path": None,
+        } for c in chunks]
+        prepared.extend({
+            "text": e.text, "page_number": e.page_number, "modality": e.modality,
+            "metadata": e.metadata, "asset_path": e.asset_path,
+        } for e in elements if e.modality in {"table", "image"})
+        if not prepared:
+            raise ValueError("No searchable evidence was extracted from the PDF.")
+        vectors = self.embedder.embed([item["text"] for item in prepared])
+        if len(vectors) != len(prepared):
             raise RuntimeError("Embedding provider returned an unexpected number of vectors.")
         document_id = str(uuid.uuid4())
-        stored_chunks = []
-        for index, (chunk, vector) in enumerate(zip(chunks, vectors, strict=True)):
-            stored_chunks.append({
-                "chunk_id": str(uuid.uuid4()),
-                "page_number": chunk.page_number,
-                "chunk_index": index,
-                "text": chunk.text,
-                "embedding": vector.astype(float).tolist(),
-            })
-        self.store.add_document(
-            document_id=document_id,
-            filename=Path(filename).name,
-            page_count=extracted.page_count,
-            chunks=stored_chunks,
-        )
+        stored = [{
+            "chunk_id": str(uuid.uuid4()), "page_number": item["page_number"],
+            "chunk_index": index, "text": item["text"],
+            "embedding": vector.astype(float).tolist(), "modality": item["modality"],
+            "metadata": item["metadata"], "asset_path": item["asset_path"],
+        } for index, (item, vector) in enumerate(zip(prepared, vectors, strict=True))]
+        self.store.add_document(document_id, Path(filename).name, page_count, stored)
         return {
-            "document_id": document_id,
-            "filename": Path(filename).name,
-            "page_count": extracted.page_count,
-            "chunk_count": len(stored_chunks),
-            "status": "indexed",
+            "document_id": document_id, "filename": Path(filename).name,
+            "page_count": page_count, "chunk_count": len(stored), "status": "indexed",
+            "modality_counts": {
+                kind: sum(item["modality"] == kind for item in stored)
+                for kind in ("text", "table", "image")
+            },
         }
 
 
 class QueryService:
     def __init__(
-        self,
-        store: SQLiteStore,
-        embedder: Embedder,
-        generator,
-        default_top_k: int = 5,
-        candidate_limit: int = 100,
+        self, store: SQLiteStore, embedder: Embedder, generator,
+        default_top_k: int = 5, candidate_limit: int = 100,
     ) -> None:
-        self.store = store
-        self.retriever = HybridRetriever(embedder)
-        self.generator = generator
-        self.planner = AdaptiveQueryPlanner(
-            rewriter=getattr(generator, "rewrite_queries", None)
-        )
-        self.default_top_k = default_top_k
-        self.candidate_limit = candidate_limit
+        self.store, self.retriever, self.generator = store, HybridRetriever(embedder), generator
+        self.planner = AdaptiveQueryPlanner(rewriter=getattr(generator, "rewrite_queries", None))
+        self.default_top_k, self.candidate_limit = default_top_k, candidate_limit
 
     def answer(self, question: str, document_ids: list[str] | None, top_k: int) -> dict:
         chunks = self.store.get_chunks(document_ids)
-        selected_document_count = len({item["document_id"] for item in chunks})
-        plan = self.planner.plan(question, selected_document_count)
-        ranked_lists = []
-        retrieval_stats = []
-        candidates_by_id = {}
-        for planned_query in plan.queries:
+        count = len({item["document_id"] for item in chunks})
+        plan = self.planner.plan(question, count)
+        ranked, stats_list, candidates = [], [], {}
+        for query in plan.queries:
             results, stats = self.retriever.search(
-                planned_query,
-                chunks,
-                top_k=max(top_k or self.default_top_k, self.candidate_limit),
+                query, chunks, top_k=max(top_k or self.default_top_k, self.candidate_limit),
                 candidate_limit=self.candidate_limit,
             )
-            ranked_lists.append([item["chunk_id"] for item in results])
-            retrieval_stats.append(stats)
-            candidates_by_id.update({item["chunk_id"]: item for item in results})
-        fused = reciprocal_rank_fusion(ranked_lists)
-        ordered_ids = sorted(fused, key=fused.get, reverse=True)[: top_k or self.default_top_k]
+            ranked.append([item["chunk_id"] for item in results])
+            stats_list.append(stats)
+            candidates.update({item["chunk_id"]: item for item in results})
+        fused = reciprocal_rank_fusion(ranked)
+        ids = sorted(fused, key=fused.get, reverse=True)[:top_k or self.default_top_k]
         results = []
-        for chunk_id in ordered_ids:
-            item = candidates_by_id[chunk_id].copy()
+        for chunk_id in ids:
+            item = candidates[chunk_id].copy()
             item["score"] = float(fused[chunk_id])
             results.append(item)
         answer = self.generator.generate(question, results)
-        evidence = [
-            {
-                "chunk_id": item["chunk_id"],
-                "document_id": item["document_id"],
-                "filename": item["filename"],
-                "page_number": item["page_number"],
-                "text": item["text"],
-                "score": item["score"],
-                "lexical_rank": item.get("lexical_rank"),
-                "dense_rank": item.get("dense_rank"),
-            }
-            for item in results
-        ]
+        evidence = [{
+            "chunk_id": item["chunk_id"], "document_id": item["document_id"],
+            "filename": item["filename"], "page_number": item["page_number"],
+            "text": item["text"], "score": item["score"],
+            "lexical_rank": item.get("lexical_rank"), "dense_rank": item.get("dense_rank"),
+            "modality": item.get("modality", "text"), "metadata": item.get("metadata", {}),
+            "asset_url": f"/api/v1/assets/{item['asset_path']}" if item.get("asset_path") else None,
+        } for item in results]
         return {
-            "answer": answer,
-            "generation_mode": self.generator.__class__.__name__,
+            "answer": answer, "generation_mode": self.generator.__class__.__name__,
             "evidence": evidence,
             "retrieval_trace": {
-                **plan.as_trace(),
-                "indexed_chunks": len(chunks),
+                **plan.as_trace(), "indexed_chunks": len(chunks),
                 "returned_evidence": len(evidence),
                 "retrieval_calls": len(plan.queries) if chunks else 0,
                 "lexical_candidates": max(
-                    (stats["lexical_candidates"] for stats in retrieval_stats), default=0
+                    (s["lexical_candidates"] for s in stats_list), default=0
                 ),
                 "dense_candidates": max(
-                    (stats["dense_candidates"] for stats in retrieval_stats), default=0
+                    (s["dense_candidates"] for s in stats_list), default=0
                 ),
+                "modalities_retrieved": ",".join(sorted({e["modality"] for e in evidence})),
                 "fusion": "reciprocal_rank_fusion",
             },
         }
