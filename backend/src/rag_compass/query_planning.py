@@ -117,10 +117,12 @@ class AdaptiveQueryPlanner:
             except Exception:
                 strategy = "deterministic_fallback_after_rewrite_error"
 
-        reason = (
-            f"{scope} question; {complexity}; "
-            f"{'model-assisted targeted preprocessing' if strategy.startswith('preqrag') else 'classified with fallback query variants'}"
+        preprocessing = (
+            "model-assisted targeted preprocessing"
+            if strategy.startswith("preqrag")
+            else "classified with fallback query variants"
         )
+        reason = f"{scope} question; {complexity}; {preprocessing}"
         if markers:
             reason += f"; question cues: {', '.join(markers)}"
         return QueryPlan(scope, complexity, strategy, queries, reason)
