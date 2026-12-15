@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  repository-checks:
+    name: Repository hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check whitespace errors
+        run: git diff --check
+
+      - name: Verify required project documents
+        run: |
+          test -f README.md
+          test -f docs/RESEARCH_SPECIFICATION.md
+          test -f docs/TECHNICAL_ARCHITECTURE.md
+          test -f docs/DATASET_AND_EVALUATION_PLAN.md
+          test -f docs/ROADMAP.md
