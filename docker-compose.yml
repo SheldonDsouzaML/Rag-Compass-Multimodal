@@ -4,16 +4,26 @@ services:
     environment:
       DATA_DIR: /app/data
       DATABASE_PATH: /app/data/rag_compass.sqlite3
-      GENERATION_PROVIDER: none
+      GENERATION_PROVIDER: \${GENERATION_PROVIDER:-none}
+      OLLAMA_BASE_URL: \${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: \${OLLAMA_MODEL:-}
+      OPENAI_COMPATIBLE_BASE_URL: \${OPENAI_COMPATIBLE_BASE_URL:-}
+      OPENAI_COMPATIBLE_API_KEY: \${OPENAI_COMPATIBLE_API_KEY:-}
+      GENERATION_MODEL: \${GENERATION_MODEL:-}
+      VISION_MODEL: \${VISION_MODEL:-}
     volumes:
       - rag_compass_data:/app/data
     ports:
       - "8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
   frontend:
     build: ./frontend
     depends_on:
       - backend
     ports:
       - "3000:80"
+    restart: unless-stopped
 volumes:
   rag_compass_data:
