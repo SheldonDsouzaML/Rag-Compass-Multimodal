@@ -6,7 +6,7 @@ RAG-Compass is a local-first research assistant for querying PDF libraries. It c
 
 ## Research foundation: PreQRAG
 
-The adaptive query-preprocessing stage is inspired by Martinez, Riano & Fang (2025), *PreQRAG – Classify and Rewrite for Enhanced RAG* (arXiv:2506.17493; SIGIR 2025 LiveRAG Challenge). It classifies corpus scope, rewrites single-document questions and decomposes multi-document questions into focused sub-questions. The original question is retained, query count is bounded, retrieval is run per query and results are fused with Reciprocal Rank Fusion (RRF). Deterministic planning is the fallback when a model provider is absent or fails.
+The adaptive query-preprocessing stage is inspired by Martinez, Riano & Fang (2025), *PreQRAG – Classify and Rewrite for Enhanced RAG* (arXiv:2506.17493; SIGIR 2025 LiveRAG Challenge). It classifies the information need as single-document or multi-document (using the configured model, with a deterministic heuristic fallback), rewrites single-document questions and decomposes multi-document questions into focused sub-questions. The original question is retained, query count is bounded, retrieval is run per query and results are fused with Reciprocal Rank Fusion (RRF). Deterministic planning is the fallback when a model provider is absent or fails.
 
 This is a focused implementation inspired by the paper, not a reproduction of its full system or reported results. No performance improvement is claimed without controlled evaluation on a manually reviewed benchmark.
 
