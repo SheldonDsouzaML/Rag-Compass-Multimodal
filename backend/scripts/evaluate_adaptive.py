@@ -9,7 +9,9 @@ import argparse
 import json
 from pathlib import Path
 
+from rag_compass.config import get_settings
 from rag_compass.embeddings import FastEmbedder
+from rag_compass.main import build_generator
 from rag_compass.experiment import evaluate_paired_query, summarize_paired_results
 from rag_compass.query_planning import AdaptiveQueryPlanner
 from rag_compass.retrieval import HybridRetriever
@@ -59,7 +61,11 @@ def main() -> None:
     records = load_records(args.dataset)
     store = SQLiteStore(args.database)
     retriever = HybridRetriever(FastEmbedder(args.embedding_model))
-    planner = AdaptiveQueryPlanner()
+    generator = build_generator(get_settings())
+    planner = AdaptiveQueryPlanner(
+        rewriter=getattr(generator, "rewrite_queries", None),
+        classifier=getattr(generator, "classify_scope", None),
+    )
     rows = [
         evaluate_paired_query(
             record, store, retriever, planner,
@@ -73,6 +79,7 @@ def main() -> None:
         "embedding_model": args.embedding_model,
         "top_k": args.top_k,
         "candidate_limit": args.candidate_limit,
+        "planning_provider": generator.__class__.__name__,
         "summary": summarize_paired_results(rows),
         "per_query": rows,
         "interpretation": (
