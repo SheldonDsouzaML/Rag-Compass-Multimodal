@@ -1,5 +1,4 @@
-"""Safe, page-aware PDF text extraction for the M1 baseline."""
-
+"""Safe, page-aware PDF text extraction."""
 from dataclasses import dataclass
 from io import BytesIO
 
@@ -16,7 +15,7 @@ class PDFIngestionError(ValueError):
     """Raised when an uploaded PDF cannot be safely processed."""
 
 
-def extract_pdf(data: bytes, max_pages: int = 500) -> ExtractedPDF:
+def extract_pdf(data: bytes, max_pages: int = 0) -> ExtractedPDF:
     if not data:
         raise PDFIngestionError("The uploaded file is empty.")
     try:
@@ -26,21 +25,21 @@ def extract_pdf(data: bytes, max_pages: int = 500) -> ExtractedPDF:
         page_count = len(reader.pages)
         if page_count == 0:
             raise PDFIngestionError("The PDF contains no pages.")
-        if page_count > max_pages:
-            raise PDFIngestionError(f"PDF exceeds the {max_pages}-page limit.")
+        if max_pages > 0 and page_count > max_pages:
+            raise PDFIngestionError(f"PDF exceeds the configured {max_pages}-page limit.")
 
         pages: list[tuple[int, str]] = []
         for index, page in enumerate(reader.pages, start=1):
             try:
                 text = page.extract_text() or ""
-            except Exception as exc:  # parser errors should become a safe client error
+            except Exception as exc:
                 raise PDFIngestionError(f"Could not extract text from page {index}.") from exc
             cleaned = " ".join(text.split())
             if cleaned:
                 pages.append((index, cleaned))
         if not pages:
             raise PDFIngestionError(
-                "No extractable text was found. Scanned/image-only PDF OCR is planned for M3."
+                "No extractable text was found. The PDF may be scanned or image-only."
             )
         return ExtractedPDF(page_count=page_count, pages=pages)
     except PDFIngestionError:
