@@ -77,4 +77,5 @@ class AdaptiveQueryPlanner:
             f"{scope} corpus; {complexity} cues: "
             + (", ".join(markers) if markers else "no multi-hop marker")
         )
-        return QueryPlan(scope, complexity, "multi_query_rrf" if len(queries) > 1 else "single_pass", queries, reason)
+        strategy = "multi_query_rrf" if len(queries) > 1 else "single_pass"
+        return QueryPlan(scope, complexity, strategy, queries, reason)

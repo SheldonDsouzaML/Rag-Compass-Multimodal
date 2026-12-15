@@ -126,8 +126,12 @@ class QueryService:
                 "indexed_chunks": len(chunks),
                 "returned_evidence": len(evidence),
                 "retrieval_calls": len(plan.queries) if chunks else 0,
-                "lexical_candidates": max((s["lexical_candidates"] for s in retrieval_stats), default=0),
-                "dense_candidates": max((s["dense_candidates"] for s in retrieval_stats), default=0),
+                "lexical_candidates": max(
+                    (s["lexical_candidates"] for s in retrieval_stats), default=0
+                ),
+                "dense_candidates": max(
+                    (s["dense_candidates"] for s in retrieval_stats), default=0
+                ),
                 "fusion": "reciprocal_rank_fusion",
             },
         }
