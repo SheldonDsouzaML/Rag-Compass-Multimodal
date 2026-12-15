@@ -20,7 +20,7 @@ class DocumentService:
             if settings.vision_model and settings.openai_compatible_base_url else None
         )
 
-    def ingest_pdf(self, filename: str, data: bytes) -> dict:
+    def ingest_pdf(self, filename: str, data: bytes | Path) -> dict:
         page_count, elements = extract_multimodal_pdf(
             data, self.settings.asset_dir, self.settings.max_pdf_pages, self.vision
         )
