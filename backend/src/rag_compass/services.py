@@ -100,7 +100,10 @@ class QueryService:
             answer, {item["chunk_id"] for item in results}
         )
         if sufficiency == "partial":
-            answer = "The retrieved evidence is incomplete for this multi-document question. " + answer
+            answer = (
+                "The retrieved evidence is incomplete for this multi-document question. "
+                + answer
+            )
         evidence = [{
             "chunk_id": item["chunk_id"], "document_id": item["document_id"],
             "filename": item["filename"], "page_number": item["page_number"],
