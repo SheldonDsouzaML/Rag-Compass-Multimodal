@@ -4,10 +4,11 @@ import logging
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile, status
+from starlette.concurrency import run_in_threadpool
 
 from rag_compass import __version__
 from rag_compass.config import Settings, get_settings
-from rag_compass.embeddings import FastEmbedder, Embedder
+from rag_compass.embeddings import Embedder, FastEmbedder
 from rag_compass.generation import (
     EvidenceOnlyGenerator,
     OllamaGenerator,
@@ -83,7 +84,7 @@ def create_app(
         if len(data) > settings.max_upload_mb * 1024 * 1024:
             raise HTTPException(status_code=413, detail="Uploaded PDF exceeds the size limit.")
         try:
-            result = document_service.ingest_pdf(filename, data)
+            result = await run_in_threadpool(document_service.ingest_pdf, filename, data)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except RuntimeError as exc:

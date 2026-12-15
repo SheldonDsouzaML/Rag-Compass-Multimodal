@@ -39,17 +39,23 @@ class HybridRetriever:
     ) -> tuple[list[dict], dict[str, int | float]]:
         if not chunks:
             return [], {"lexical_candidates": 0, "dense_candidates": 0}
+        if candidate_limit < 1:
+            raise ValueError("candidate_limit must be at least one")
 
-        limited = chunks[:candidate_limit]
-        tokenized = [tokenize(item["text"]) for item in limited]
+        # Score the full corpus, then cap each ranked candidate list. Slicing the
+        # corpus before scoring would systematically ignore later-indexed documents.
+        tokenized = [tokenize(item["text"]) for item in chunks]
         bm25 = BM25Okapi(tokenized)
         lexical_scores = bm25.get_scores(tokenize(question))
         lexical_order = np.argsort(lexical_scores)[::-1]
-        lexical_ids = [limited[int(i)]["chunk_id"] for i in lexical_order if lexical_scores[i] > 0]
-        lexical_ids = lexical_ids[:candidate_limit]
+        lexical_ids = [
+            chunks[int(index)]["chunk_id"]
+            for index in lexical_order
+            if lexical_scores[index] > 0
+        ][:candidate_limit]
 
         query_vector = self.embedder.embed([question])[0]
-        stored_vectors = np.asarray([item["embedding"] for item in limited], dtype=np.float32)
+        stored_vectors = np.asarray([item["embedding"] for item in chunks], dtype=np.float32)
         if stored_vectors.ndim != 2 or stored_vectors.shape[1] != query_vector.shape[0]:
             raise ValueError("Stored and query embedding dimensions do not match.")
         query_norm = np.linalg.norm(query_vector)
@@ -62,10 +68,12 @@ class HybridRetriever:
             where=denominators > 0,
         )
         dense_order = np.argsort(similarities)[::-1]
-        dense_ids = [limited[int(i)]["chunk_id"] for i in dense_order[:candidate_limit]]
+        dense_ids = [
+            chunks[int(index)]["chunk_id"] for index in dense_order[:candidate_limit]
+        ]
 
         fused = reciprocal_rank_fusion([lexical_ids, dense_ids], k=self.rrf_k)
-        by_id = {item["chunk_id"]: item for item in limited}
+        by_id = {item["chunk_id"]: item for item in chunks}
         ordered_ids = sorted(fused, key=fused.get, reverse=True)[:top_k]
         lexical_rank = {value: index + 1 for index, value in enumerate(lexical_ids)}
         dense_rank = {value: index + 1 for index, value in enumerate(dense_ids)}
