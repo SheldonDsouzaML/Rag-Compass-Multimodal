@@ -96,8 +96,8 @@ def extract_multimodal_pdf(
             raise ValueError("Password-protected PDFs are not supported.")
         if document.page_count == 0:
             raise ValueError("The PDF contains no pages.")
-        if document.page_count > max_pages:
-            raise ValueError(f"PDF exceeds the {max_pages}-page limit.")
+        if max_pages > 0 and document.page_count > max_pages:
+            raise ValueError(f"PDF exceeds the configured {max_pages}-page limit.")
         asset_dir.mkdir(parents=True, exist_ok=True)
         elements: list[EvidenceElement] = []
         for page_index, page in enumerate(document, start=1):
