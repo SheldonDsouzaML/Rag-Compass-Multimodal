@@ -131,6 +131,29 @@ def extract_multimodal_pdf(
                      "ocr_text": ocr_text},
                     asset_name,
                 ))
+            # Some scientific plots are drawn as PDF vectors rather than embedded
+            # raster images. Preserve a page visual when it contains substantial
+            # vector drawing content and no raster figure was found.
+            if not page.get_images(full=True) and len(page.get_drawings()) >= 8:
+                rendered = page.get_pixmap(matrix=fitz.Matrix(1.5, 1.5), alpha=False)
+                image_bytes = rendered.tobytes("png")
+                asset_name = f"{uuid.uuid4().hex}-page-{page_index}.png"
+                (asset_dir / asset_name).write_bytes(image_bytes)
+                description = ""
+                if vision_describer:
+                    try:
+                        description = vision_describer.describe(image_bytes, "image/png")
+                    except (httpx.HTTPError, KeyError, ValueError, RuntimeError):
+                        description = ""
+                ocr_text = _ocr_image(image_bytes) if not description else ""
+                source = "vision_model" if description else "ocr" if ocr_text else "none"
+                summary = description or ocr_text or "Vector graphics on this PDF page."
+                elements.append(EvidenceElement(
+                    f"Visual page {page_index}. {summary}", page_index, "image",
+                    {"visual_page_render": True, "description_source": source,
+                     "description": description, "ocr_text": ocr_text},
+                    asset_name,
+                ))
         with pdfplumber.open(BytesIO(data)) as pdf:
             for page_index, page in enumerate(pdf.pages, start=1):
                 for table_index, table in enumerate(page.extract_tables() or [], start=1):
