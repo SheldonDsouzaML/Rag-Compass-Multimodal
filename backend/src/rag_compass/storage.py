@@ -50,7 +50,9 @@ class SQLiteStore:
             columns = {row["name"] for row in db.execute("PRAGMA table_info(chunks)")}
             for name, statement in {
                 "modality": "ALTER TABLE chunks ADD COLUMN modality TEXT NOT NULL DEFAULT 'text'",
-                "metadata_json": "ALTER TABLE chunks ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}'",
+                "metadata_json": (
+                    "ALTER TABLE chunks ADD COLUMN metadata_json TEXT NOT NULL DEFAULT '{}'"
+                ),
                 "asset_path": "ALTER TABLE chunks ADD COLUMN asset_path TEXT",
             }.items():
                 if name not in columns:
