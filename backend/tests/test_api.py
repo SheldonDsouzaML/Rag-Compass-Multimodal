@@ -55,3 +55,9 @@ def test_upload_indexes_text_and_image_and_serves_asset(app, tmp_path):
     asset = client.get("/api/v1/assets/" + image_chunk["asset_path"])
     assert asset.status_code == 200
     assert asset.headers["content-type"].startswith("image/")
+
+
+
+def test_asset_endpoint_rejects_path_traversal(app):
+    response = TestClient(app).get("/api/v1/assets/..%2Fsecret.txt")
+    assert response.status_code == 404
