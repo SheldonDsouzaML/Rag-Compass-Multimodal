@@ -1,4 +1,4 @@
-# Backend — M1 Text RAG Baseline
+# Backend — M1 Text RAG Baseline + M2 Adaptive Text Retrieval
 
 ## Requirements
 - Python 3.11 or 3.12
@@ -53,13 +53,24 @@ GENERATION_MODEL=<model-name>
 
 Put settings in a local `.env` file (never commit it). The provider adapters send evidence as untrusted context and request exact evidence IDs in citations. Citation validation and claim-level verification are later milestones; do not treat generated citations as independently verified yet.
 
+## Adaptive text retrieval (M2 initial slice)
+
+The query service now creates an inspectable, deterministic plan before retrieval:
+- Classifies corpus scope as single- or multi-document using the selected indexed chunks.
+- Classifies question complexity using conservative multi-hop cue phrases.
+- Keeps the original question and may add a keyword-focused query variant.
+- For explicit conjunctions in multi-hop questions, may add bounded sub-query variants.
+- Retrieves each variant with the existing BM25 + dense hybrid retriever and fuses ranked results with Reciprocal Rank Fusion.
+- Exposes scope, complexity, strategy, planning reason, and retrieval-call count in `retrieval_trace`.
+
+This is a transparent rule-based baseline, not an LLM planner. The heuristic labels are not ground truth and can misclassify questions. It does not yet perform learned routing, cross-document reasoning, reranking, or a controlled M1-vs-M2 benchmark. Query variants are capped at four to bound retrieval work.
+
 ## Example API flow
 
 Upload a PDF:
 
 ```bash
-curl -X POST http://127.0.0.1:8000/api/v1/documents \
-  -F "file=@./sample.pdf"
+curl -X POST http://127.0.0.1:8000/api/v1/documents -F "file=@./sample.pdf"
 ```
 
 List indexed documents:
@@ -73,7 +84,7 @@ Ask a question:
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/query \
   -H "Content-Type: application/json" \
-  -d '{"question":"What methodology does the paper describe?","top_k":5}'
+  -d '{"question":"Compare the methods used across the two papers","top_k":5}'
 ```
 
 ## Retrieval evaluation
@@ -86,9 +97,9 @@ From `backend/`, run:
 python scripts/evaluate_retrieval.py --dataset evaluation/my_queries.jsonl --top-k 5
 ```
 
-The script uses the configured FastEmbed model and reports Recall@K, Precision@K, MRR, and nDCG@K. These are not benchmark results until a representative, reviewed dataset has been labelled and evaluated.
+The script evaluates the M1 single-query hybrid retriever and reports Recall@K, Precision@K, MRR, and nDCG@K. M2 comparison support and labelled benchmark results are still pending. These are not benchmark results until a representative, reviewed dataset has been labelled and evaluated.
 
-## Current M1 limitations
+## Current limitations
 
 - PDF text extraction only; scanned/image-only PDFs are rejected with a clear message.
 - No OCR, visual retrieval, table extraction, or chart understanding yet.

@@ -3,37 +3,33 @@
 ## M0 — Research foundation and specification
 **Status:** Initialized.
 
-Deliverables: scope, research questions, hypotheses, proposed contributions, architecture, dataset/evaluation plan, related-work plan, ADRs.
-
-Exit criteria: assumptions documented, candidate datasets/licences reviewed, first implementation spike selected.
+Deliverables: scope, research questions, hypotheses, architecture, dataset/evaluation plan, related-work plan, ADRs.
 
 ## M1 — Conventional text RAG baseline
-**Status:** In progress — initial implementation committed.
+**Status:** Implemented in code; local model-backed smoke test and labelled evaluation still pending.
+
+Implemented: FastAPI API, page-aware PDF text extraction, page-bounded chunking, SQLite persistence, BM25 + dense retrieval, RRF, optional generation adapters, evidence-only fallback, retrieval metric functions, JSONL evaluation CLI, unit/API tests, and CI.
+
+Remaining: run a local FastEmbed-backed PDF upload/query smoke test; create and manually verify a labelled evaluation set; record baseline metrics and parser limitations.
+
+## M2 — Adaptive text retrieval
+**Status:** Initial rule-based planning slice implemented; evaluation and advanced strategies pending.
 
 Implemented:
-- FastAPI application and health endpoint.
-- PDF text extraction with page references.
-- Page-aware overlapping chunking.
-- SQLite persistence for documents, chunks, and embeddings.
-- Hybrid BM25 + dense cosine retrieval with Reciprocal Rank Fusion.
-- Evidence response and optional Ollama/OpenAI-compatible generation adapters.
-- Unit/API tests and CI workflow.
+- Deterministic single-/multi-document scope classification from the selected corpus.
+- Conservative single-/multi-hop cue heuristic.
+- Original question plus bounded keyword and conjunction-derived query variants.
+- Multi-query hybrid retrieval with RRF fusion.
+- Inspectable plan metadata in the API retrieval trace.
 
 Remaining:
-- Run and record local installation and end-to-end PDF smoke test.
-- Create and manually verify a small user-supplied evaluation set; no benchmark scores have been measured yet.
-- Review parser failure modes and operational limits.
+- Add paired M1/M2 evaluation using identical labelled questions and retrieval budgets.
+- Measure query classification accuracy and retrieval quality; inspect false positives/negatives.
+- Add optional reranking only after establishing a baseline and selecting a reproducible model.
+- Compare rewrite/decomposition ablations and latency/cost.
+- Improve planner beyond brittle lexical cues only if evaluation supports it.
 
-Exit criteria: end-to-end flow on a sample PDF, tests pass, baseline metrics reproducible from a documented command, limitations documented.
-
-## M2 — PreQRAG-inspired adaptive text baseline
-- Single/multi-document routing.
-- Sparse/dense rewrite variants.
-- Decomposition experiments.
-- Hybrid retrieval and reranking.
-- Comparison against M1.
-
-Exit: inspectable plans, routing/retrieval metrics, documented errors.
+Exit criteria: inspectable plans, routing labels reviewed against a gold set, retrieval metrics compared to M1, and failure analysis documented.
 
 ## M3 — Multimodal ingestion
 - Layout-aware PDF parsing.
@@ -65,7 +61,7 @@ Exit: missing evidence triggers bounded retry, invalid citations rejected, insuf
 
 ## M6 — Evaluation and research experiments
 - Public benchmark experiments.
-- RC-CMES creation and annotation.
+- Project-specific dataset creation and annotation.
 - Baselines and ablations.
 - Local/cloud quality-cost comparison.
 - Error analysis and reproducibility.
