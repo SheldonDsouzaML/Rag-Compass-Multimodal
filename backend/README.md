@@ -97,7 +97,7 @@ From `backend/`, run:
 python scripts/evaluate_retrieval.py --dataset evaluation/my_queries.jsonl --top-k 5
 ```
 
-The script evaluates the M1 single-query hybrid retriever and reports Recall@K, Precision@K, MRR, and nDCG@K. M2 comparison support and labelled benchmark results are still pending. These are not benchmark results until a representative, reviewed dataset has been labelled and evaluated.
+The script evaluates the M1 single-query hybrid retriever and reports Recall@K, Precision@K, MRR, and nDCG@K. The paired M1-vs-M2 experiment is available through `scripts/evaluate_adaptive.py`; see [the evaluation guide](evaluation/README.md) for its candidate-budget caveats and required human labels. No representative benchmark results have been published yet. These are not benchmark results until a representative, reviewed dataset has been labelled and evaluated.
 
 ## Current limitations
 
