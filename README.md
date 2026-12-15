@@ -33,7 +33,7 @@ For local development, install backend and frontend dependencies as described in
 - PreQRAG-inspired model-assisted query rewrite/decomposition and deterministic fallback.
 - RRF across planned queries, page-linked evidence and retrieval trace.
 - Optional Ollama or OpenAI-compatible answer generation; evidence-only fallback by default.
-- Docker Compose and CI for backend tests/lint and frontend production build.
+- Docker Compose deployment, CI backend tests/lint, frontend production build, container builds and a real CPU embedding-model smoke test.
 
 ## Multimodal scope and honest limitations
 
