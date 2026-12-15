@@ -1,9 +1,5 @@
-from io import BytesIO
-
 import fitz
-import pytest
-
-from rag_compass.multimodal_ingestion import EvidenceElement, extract_multimodal_pdf
+from rag_compass.multimodal_ingestion import extract_multimodal_pdf
 from rag_compass.storage import SQLiteStore
 
 
