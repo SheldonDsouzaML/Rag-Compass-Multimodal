@@ -76,6 +76,18 @@ curl -X POST http://127.0.0.1:8000/api/v1/query \
   -d '{"question":"What methodology does the paper describe?","top_k":5}'
 ```
 
+## Retrieval evaluation
+
+Prepare a JSONL file with manually verified `question`, `relevant_chunk_ids`, and optional `document_ids` fields. See [evaluation data format](evaluation/README.md).
+
+From `backend/`, run:
+
+```bash
+python scripts/evaluate_retrieval.py --dataset evaluation/my_queries.jsonl --top-k 5
+```
+
+The script uses the configured FastEmbed model and reports Recall@K, Precision@K, MRR, and nDCG@K. These are not benchmark results until a representative, reviewed dataset has been labelled and evaluated.
+
 ## Current M1 limitations
 
 - PDF text extraction only; scanned/image-only PDFs are rejected with a clear message.

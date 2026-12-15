@@ -21,8 +21,7 @@ Implemented:
 
 Remaining:
 - Run and record local installation and end-to-end PDF smoke test.
-- Add a small, redistributable evaluation fixture or documented user-supplied sample procedure.
-- Add retrieval metric scripts and a reproducible baseline report.
+- Create and manually verify a small user-supplied evaluation set; no benchmark scores have been measured yet.
 - Review parser failure modes and operational limits.
 
 Exit criteria: end-to-end flow on a sample PDF, tests pass, baseline metrics reproducible from a documented command, limitations documented.

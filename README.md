@@ -24,11 +24,12 @@ The first executable milestone provides:
 - Hybrid BM25 + dense cosine retrieval with Reciprocal Rank Fusion.
 - Optional local answer generation through Ollama or an OpenAI-compatible endpoint.
 - An explicit evidence-only fallback when no generation provider is configured.
+- Retrieval metric functions and a JSONL evaluation CLI for Recall@K, Precision@K, MRR, and nDCG@K.
 - Unit/API tests and GitHub Actions CI.
 
 M1 is deliberately text-only. Scanned PDFs, OCR, figures, tables, charts, Qdrant, PostgreSQL, adaptive routing, and claim-level citation verification are not implemented yet.
 
-See [backend setup and API instructions](backend/README.md).
+See [backend setup and API instructions](backend/README.md) and the [retrieval evaluation format](backend/evaluation/README.md).
 
 ## Initial multimodal scope
 
