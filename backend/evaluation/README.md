@@ -36,7 +36,7 @@ python scripts/evaluate_adaptive.py \
   --candidate-limit 100
 ```
 
-Both systems use the same indexed corpus, gold chunk IDs, embedding model, and top-K metric cutoff. M1 executes one query; M2 executes the planner's bounded query variants and fuses their ranked lists. The report includes per-query metrics, macro averages, metric deltas, measured retrieval latency, retrieval-call counts, and optional classification accuracy when human labels are supplied.
+Both systems use the same indexed corpus, gold chunk IDs, embedding model, and top-K metric cutoff. M1 executes one query and returns its full candidate pool (up to `candidate-limit`) before metrics are cut at top-K; M2 executes the planner's bounded query variants, retrieves up to `candidate-limit` candidates per variant, and fuses their ranked lists. This is a quality-versus-compute comparison, not an equal-compute comparison: M2 can inspect more total candidates and performs more retrieval calls. The report exposes retrieval-call counts and latency so that extra work is visible. It also includes per-query metrics, macro averages, metric deltas, and optional classification accuracy when human labels are supplied.
 
 Latency is a local measurement and can be noisy. Run repeated trials under the same machine/load conditions before comparing it. This first harness compares the M1 hybrid baseline to the M2 rule-based planner; it does not yet compare reranking or LLM planning.
 
