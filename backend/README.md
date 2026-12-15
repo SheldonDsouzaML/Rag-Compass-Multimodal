@@ -35,7 +35,7 @@ The vision model must accept image inputs in chat-completions requests. Keep sec
 
 PyMuPDF extracts page text and embedded raster images. pdfplumber extracts tables as row-preserving text. Figure assets are persisted under the configured data directory. A configured vision model describes figures; otherwise Tesseract OCR is attempted. Text, tables and descriptions are embedded with the text embedder and retrieved with hybrid BM25 plus dense similarity.
 
-The PreQRAG-inspired planner classifies single- versus multi-document scope, rewrites or decomposes queries, retains the original question, bounds query variants and fuses results with Reciprocal Rank Fusion. This is an implementation inspired by the paper, not a reproduction of the complete competition system.
+The PreQRAG-inspired planner first classifies the question's information need as single- versus multi-document using the configured model. A deterministic heuristic fallback is used when no classifier is configured or the provider fails. It then rewrites or decomposes queries, retains the original question, bounds query variants and fuses results with Reciprocal Rank Fusion. This is an implementation inspired by the paper, not a reproduction of the complete competition system.
 
 ## API quick start
 
