@@ -74,7 +74,8 @@ def test_table_text_keeps_row_and_column_boundaries():
 
 def test_multimodal_extractor_can_disable_page_cap(tmp_path):
     document = fitz.open()
-    document.new_page()
+    page = document.new_page()
+    page.insert_text((72, 72), "Page cap disabled test content.")
     pdf_bytes = document.tobytes()
     document.close()
 
