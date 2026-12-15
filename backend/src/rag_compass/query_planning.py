@@ -1,6 +1,6 @@
 """Deterministic, inspectable query planning for the adaptive text baseline."""
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 import re
 
 _TOKEN = re.compile(r"[a-z0-9]+")
