@@ -4,6 +4,7 @@ from pathlib import Path
 from rag_compass.chunking import chunk_pages
 from rag_compass.config import Settings
 from rag_compass.embeddings import Embedder
+from rag_compass.evidence import assess_evidence_sufficiency, validate_citation_references
 from rag_compass.multimodal_ingestion import VisionDescriber, extract_multimodal_pdf
 from rag_compass.query_planning import AdaptiveQueryPlanner
 from rag_compass.retrieval import HybridRetriever, reciprocal_rank_fusion
@@ -87,7 +88,19 @@ class QueryService:
             item = candidates[chunk_id].copy()
             item["score"] = float(fused[chunk_id])
             results.append(item)
-        answer = self.generator.generate(question, results)
+        lexical_total = max((s["lexical_candidates"] for s in stats_list), default=0)
+        sufficiency, sufficiency_reason = assess_evidence_sufficiency(
+            results, plan.complexity, lexical_total
+        )
+        answer = (
+            self.generator.generate(question, results)
+            if results else "I could not find supporting evidence in the indexed documents."
+        )
+        answer, citation_stats = validate_citation_references(
+            answer, {item["chunk_id"] for item in results}
+        )
+        if sufficiency == "partial":
+            answer = "The retrieved evidence is incomplete for this multi-document question. " + answer
         evidence = [{
             "chunk_id": item["chunk_id"], "document_id": item["document_id"],
             "filename": item["filename"], "page_number": item["page_number"],
@@ -103,13 +116,14 @@ class QueryService:
                 **plan.as_trace(), "indexed_chunks": len(chunks),
                 "returned_evidence": len(evidence),
                 "retrieval_calls": len(plan.queries) if chunks else 0,
-                "lexical_candidates": max(
-                    (s["lexical_candidates"] for s in stats_list), default=0
-                ),
+                "lexical_candidates": lexical_total,
                 "dense_candidates": max(
                     (s["dense_candidates"] for s in stats_list), default=0
                 ),
                 "modalities_retrieved": ",".join(sorted({e["modality"] for e in evidence})),
+                "evidence_sufficiency": sufficiency,
+                "evidence_sufficiency_reason": sufficiency_reason,
+                **citation_stats,
                 "fusion": "reciprocal_rank_fusion",
             },
         }
