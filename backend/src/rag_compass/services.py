@@ -38,9 +38,16 @@ class DocumentService:
         } for e in elements if e.modality in {"table", "image"})
         if not prepared:
             raise ValueError("No searchable evidence was extracted from the PDF.")
-        vectors = self.embedder.embed([item["text"] for item in prepared])
-        if len(vectors) != len(prepared):
-            raise RuntimeError("Embedding provider returned an unexpected number of vectors.")
+        # Bound peak embedding-model memory instead of encoding every chunk in one call.
+        batch_size = max(1, self.settings.embedding_batch_size)
+        vector_batches = []
+        for start in range(0, len(prepared), batch_size):
+            batch_texts = [item["text"] for item in prepared[start:start + batch_size]]
+            batch_vectors = self.embedder.embed(batch_texts)
+            if len(batch_vectors) != len(batch_texts):
+                raise RuntimeError("Embedding provider returned an unexpected number of vectors.")
+            vector_batches.extend(batch_vectors)
+        vectors = vector_batches
         document_id = str(uuid.uuid4())
         stored = [{
             "chunk_id": str(uuid.uuid4()), "page_number": item["page_number"],
