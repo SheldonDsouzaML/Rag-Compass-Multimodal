@@ -57,3 +57,16 @@ def test_multimodal_storage_round_trip_and_legacy_migration(tmp_path):
     assert chunks[0]["modality"] == "table"
     assert chunks[0]["metadata"] == {"rows": 2}
     assert chunks[0]["asset_path"] is None
+
+
+
+def test_table_text_keeps_row_and_column_boundaries():
+    from rag_compass.multimodal_ingestion import _table_to_text
+
+    rendered = _table_to_text([
+        ["Model", "Accuracy", "Latency"],
+        ["Baseline", "91%", "120 ms"],
+        ["Adaptive", "94%", "135 ms"],
+    ])
+    assert "Model | Accuracy | Latency" in rendered
+    assert "Adaptive | 94% | 135 ms" in rendered
