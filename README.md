@@ -2,9 +2,9 @@
 
 **Adaptive Multimodal Retrieval, Reasoning & Evidence Intelligence**
 
-A research-oriented, general-purpose knowledge assistant designed to retrieve and reason over text, figures, images, tables, and charts in documents. Supports a planned local/cloud model-provider abstraction.
+A research-oriented, general-purpose knowledge assistant designed to retrieve and reason over text, figures, images, tables, and charts in documents. The project supports a planned local/cloud model-provider abstraction.
 
-> **Status:** M0 — research foundation and specification. Proposed capabilities and contributions are hypotheses, not experimentally validated claims. No performance improvements are claimed.
+> **Current status: M1 — text RAG baseline implementation.** The multimodal architecture and research contributions remain proposed hypotheses, not experimentally validated claims. No performance improvements are claimed.
 
 ## Why this project?
 
@@ -14,7 +14,23 @@ RAG-Compass investigates whether question-conditioned modality routing, adaptive
 
 Inspired by Martinez, Riano, and Fang (2025), *PreQRAG – Classify and Rewrite for Enhanced RAG* (SIGIR 2025 LiveRAG Challenge). This project does not claim to reproduce the original competition system or its reported results.
 
-## Initial scope
+## Current implementation: M1
+
+The first executable milestone provides:
+- FastAPI service with health, document upload/list/delete, and question-answering endpoints.
+- Page-aware PDF text extraction using pypdf.
+- Overlapping word-window chunking that does not cross page boundaries.
+- Local SQLite persistence for document metadata, chunks, and embedding vectors.
+- Hybrid BM25 + dense cosine retrieval with Reciprocal Rank Fusion.
+- Optional local answer generation through Ollama or an OpenAI-compatible endpoint.
+- An explicit evidence-only fallback when no generation provider is configured.
+- Unit/API tests and GitHub Actions CI.
+
+M1 is deliberately text-only. Scanned PDFs, OCR, figures, tables, charts, Qdrant, PostgreSQL, adaptive routing, and claim-level citation verification are not implemented yet.
+
+See [backend setup and API instructions](backend/README.md).
+
+## Initial multimodal scope
 
 - Text and document structure
 - Images and diagrams
@@ -23,7 +39,7 @@ Inspired by Martinez, Riano, and Fang (2025), *PreQRAG – Classify and Rewrite 
 
 Audio and video are deferred until initial modalities have measurable, tested support.
 
-## Planned capabilities
+## Planned research capabilities
 
 1. Layout-aware ingestion with page and element provenance.
 2. Question classification and modality-aware retrieval planning.
@@ -54,7 +70,7 @@ Audio and video are deferred until initial modalities have measurable, tested su
 
 These are proposed system contributions, not assertions of global novelty. A current related-work review is required before making novelty claims.
 
-## High-level architecture
+## High-level target architecture
 
 ```text
 React / TypeScript client
@@ -93,13 +109,15 @@ React / TypeScript client
 |---|---|
 | Runtime | Python 3.11/3.12 |
 | API | FastAPI |
-| Document parsing | Docling |
+| Document parsing | Docling (future multimodal ingestion spike) |
+| M1 PDF extraction | pypdf |
 | OCR | PaddleOCR when needed |
-| Text embeddings | BGE or E5 |
+| Text embeddings | BGE/E5 via FastEmbed |
 | Visual retrieval | ColPali and/or SigLIP experiments |
 | Sparse retrieval | BM25 |
-| Vector store | Qdrant |
-| Metadata | PostgreSQL |
+| M1 persistence | SQLite |
+| Future vector store | Qdrant |
+| Future metadata store | PostgreSQL |
 | Reranking | BGE reranker / modality-appropriate reranking |
 | Frontend | React, TypeScript, Tailwind |
 | Document viewer | PDF.js |
@@ -137,36 +155,16 @@ Planning target: 300–500 questions over 50–100 documents. Include text-only,
 
 ## Milestones
 
-| Milestone | Deliverable |
-|---|---|
-| M0 | Research foundation, specification, related-work plan, architecture decisions |
-| M1 | Conventional text RAG baseline and reproducible evaluation |
-| M2 | PreQRAG-inspired adaptive text retrieval baseline |
-| M3 | Multimodal ingestion, extraction, metadata, indexing |
-| M4 | Adaptive multimodal routing, retrieval, evidence fusion |
-| M5 | Evidence sufficiency, iterative retrieval, provenance, abstention |
-| M6 | Benchmarks, ablations, latency/cost analysis |
-| M7 | Product UI, local/cloud deployment, CI, documentation |
-
-## Repository structure (target)
-
-```text
-backend/       API and application services
-frontend/      React user interface
-ai_engine/     routing, planning, orchestration
-ingestion/     parsing, extraction, normalization
-retrieval/     sparse, dense, visual retrieval and fusion
-evidence/      provenance, coverage, verification
-models/        local/cloud provider adapters
-evaluation/    benchmarks, metrics, experiments
-datasets/      dataset manifests and evaluation metadata
-tests/         unit, integration, end-to-end tests
-configs/       application and model configuration
-scripts/       ingestion, indexing, evaluation commands
-docs/          research, architecture, decisions, operations
-docker/        container assets
-.github/       CI workflows and templates
-```
+| Milestone | Deliverable | Status |
+|---|---|---|
+| M0 | Research foundation, specification, related-work plan, architecture decisions | Initialized |
+| M1 | Conventional text RAG baseline and reproducible evaluation | In progress |
+| M2 | PreQRAG-inspired adaptive text retrieval baseline | Planned |
+| M3 | Multimodal ingestion, extraction, metadata, indexing | Planned |
+| M4 | Adaptive multimodal routing, retrieval, evidence fusion | Planned |
+| M5 | Evidence sufficiency, iterative retrieval, provenance, abstention | Planned |
+| M6 | Benchmarks, ablations, latency/cost analysis | Planned |
+| M7 | Product UI, local/cloud deployment, CI, documentation | Planned |
 
 ## Development principles
 
@@ -179,10 +177,6 @@ docker/        container assets
 - Treat uploaded documents as untrusted input; defend against prompt injection.
 - Do not log secrets or raw sensitive content by default.
 - Test each module and integration before expanding scope.
-
-## Getting started
-
-The application is not implemented yet. M0 documents the project plan. Setup instructions will be added with the first executable milestone.
 
 ## Research foundation
 

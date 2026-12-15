@@ -1,21 +1,31 @@
 # Development Roadmap
 
 ## M0 — Research foundation and specification
-**Status:** Documentation initialized.
+**Status:** Initialized.
 
 Deliverables: scope, research questions, hypotheses, proposed contributions, architecture, dataset/evaluation plan, related-work plan, ADRs.
 
 Exit criteria: assumptions documented, candidate datasets/licences reviewed, first implementation spike selected.
 
 ## M1 — Conventional text RAG baseline
-- PDF ingestion and text extraction.
-- Chunking and metadata.
-- Lexical and dense retrieval.
-- Basic reranking.
-- Grounded answer generation with page citations.
-- Reproducible evaluation harness.
+**Status:** In progress — initial implementation committed.
 
-Exit: end-to-end flow on a small sample, tests pass, baseline metrics reproducible from a documented command.
+Implemented:
+- FastAPI application and health endpoint.
+- PDF text extraction with page references.
+- Page-aware overlapping chunking.
+- SQLite persistence for documents, chunks, and embeddings.
+- Hybrid BM25 + dense cosine retrieval with Reciprocal Rank Fusion.
+- Evidence response and optional Ollama/OpenAI-compatible generation adapters.
+- Unit/API tests and CI workflow.
+
+Remaining:
+- Run and record local installation and end-to-end PDF smoke test.
+- Add a small, redistributable evaluation fixture or documented user-supplied sample procedure.
+- Add retrieval metric scripts and a reproducible baseline report.
+- Review parser failure modes and operational limits.
+
+Exit criteria: end-to-end flow on a sample PDF, tests pass, baseline metrics reproducible from a documented command, limitations documented.
 
 ## M2 — PreQRAG-inspired adaptive text baseline
 - Single/multi-document routing.
