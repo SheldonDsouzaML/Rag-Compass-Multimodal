@@ -21,10 +21,14 @@ class Settings(BaseSettings):
     openai_compatible_api_key: str = ""
     generation_model: str = ""
     vision_model: str = ""
-    max_upload_mb: int = 50
-    max_pdf_pages: int = 500
+    # 1024 MB default; set to 0 only when an upstream proxy and host have
+    # deliberately been provisioned for unbounded uploads.
+    max_upload_mb: int = 1024
+    # 0 disables the page-count cap. Memory, disk and processing time still apply.
+    max_pdf_pages: int = 0
     chunk_size: int = 900
     chunk_overlap: int = 150
+    embedding_batch_size: int = 64
     retrieval_top_k: int = 5
     max_retrieval_candidates: int = 100
 
