@@ -1,109 +1,90 @@
-# Backend — M1 Text RAG Baseline + M2 Adaptive Text Retrieval
+# Backend — Adaptive RAG API
 
-## Requirements
-- Python 3.11 or 3.12
-- For local semantic embeddings: CPU-capable machine; model weights download on first use.
-- Optional Ollama installation/model for local answer generation.
+## Requirements and installation
 
-## Install
+- Python 3.11 or 3.12.
+- CPU-capable machine for local embeddings; model weights download on first use.
+- Optional Ollama model or OpenAI-compatible endpoint for answer generation and model-assisted query preprocessing.
 
 From the repository root:
 
-```bash
+\`\`\`bash
 python -m venv .venv
-# Linux/macOS
-source .venv/bin/activate
-# Windows PowerShell
-# .venv\Scripts\Activate.ps1
-
+source .venv/bin/activate  # Windows: .venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
 pip install -e "./backend[local,dev]"
-```
+\`\`\`
 
-The default embedding model is `BAAI/bge-small-en-v1.5` via FastEmbed (ONNX Runtime). The first ingestion/query may download model weights. Set `EMBEDDING_MODEL` to change it.
+The default embedding model is \`BAAI/bge-small-en-v1.5\` via FastEmbed/ONNX Runtime.
 
-## Run
+## Run locally
 
-```bash
+\`\`\`bash
 uvicorn rag_compass.main:app --app-dir backend/src --reload
-```
+\`\`\`
 
 API docs: http://127.0.0.1:8000/docs
 
-## Configure answer generation
+## Model providers
 
-Without a generation provider, the API returns retrieved evidence and explicitly says that no synthesized answer was generated. This avoids pretending that retrieval alone is a generated answer.
+With \`GENERATION_PROVIDER=none\`, the service uses an evidence-only fallback. No generated synthesis is claimed.
 
-For Ollama, set:
+Ollama:
 
-```env
+\`\`\`env
 GENERATION_PROVIDER=ollama
 OLLAMA_BASE_URL=http://localhost:11434
 OLLAMA_MODEL=<your-installed-model>
-```
+\`\`\`
 
-For an OpenAI-compatible endpoint:
+OpenAI-compatible:
 
-```env
+\`\`\`env
 GENERATION_PROVIDER=openai-compatible
 OPENAI_COMPATIBLE_BASE_URL=<endpoint-base-url>
 OPENAI_COMPATIBLE_API_KEY=<secret-if-required>
 GENERATION_MODEL=<model-name>
-```
+\`\`\`
 
-Put settings in a local `.env` file (never commit it). The provider adapters send evidence as untrusted context and request exact evidence IDs in citations. Citation validation and claim-level verification are later milestones; do not treat generated citations as independently verified yet.
+Place secrets in an untracked local \`.env\` file.
 
-## Adaptive text retrieval (M2 initial slice)
+## PreQRAG-inspired query preprocessing
 
-The query service now creates an inspectable, deterministic plan before retrieval:
-- Classifies corpus scope as single- or multi-document using the selected indexed chunks.
-- Classifies question complexity using conservative multi-hop cue phrases.
-- Keeps the original question and may add a keyword-focused query variant.
-- For explicit conjunctions in multi-hop questions, may add bounded sub-query variants.
-- Retrieves each variant with the existing BM25 + dense hybrid retriever and fuses ranked results with Reciprocal Rank Fusion.
-- Exposes scope, complexity, strategy, planning reason, and retrieval-call count in `retrieval_trace`.
+The query service classifies the selected corpus as single-document or multi-document. When an LLM provider is configured, it then:
+- Rewrites a single-document question into a standalone retrieval-oriented query.
+- Decomposes a multi-document question into up to three focused sub-questions.
+- Preserves the original question, deduplicates variants, and caps the plan at four retrieval queries.
+- Runs hybrid BM25 + dense retrieval for each query and fuses rankings with Reciprocal Rank Fusion.
 
-This is a transparent rule-based baseline, not an LLM planner. The heuristic labels are not ground truth and can misclassify questions. It does not yet perform learned routing, cross-document reasoning, reranking, or a controlled M1-vs-M2 benchmark. Query variants are capped at four to bound retrieval work.
+The rewrite prompt requests structured JSON and explicitly forbids answering the question or inventing facts. Invalid provider output or provider errors fall back to deterministic query variants. The API exposes the selected strategy and planning reason in \`retrieval_trace\`. This is an implementation inspired by the method described in PreQRAG, not a reproduction of its full competition system.
 
-## Example API flow
+## API quick start
 
-Upload a PDF:
-
-```bash
+\`\`\`bash
 curl -X POST http://127.0.0.1:8000/api/v1/documents -F "file=@./sample.pdf"
-```
-
-List indexed documents:
-
-```bash
 curl http://127.0.0.1:8000/api/v1/documents
-```
+curl -X POST http://127.0.0.1:8000/api/v1/query \\
+  -H "Content-Type: application/json" \\
+  -d '{"question":"Compare the methods used across two papers","top_k":5}'
+\`\`\`
 
-Ask a question:
+## Docker
 
-```bash
-curl -X POST http://127.0.0.1:8000/api/v1/query \
-  -H "Content-Type: application/json" \
-  -d '{"question":"Compare the methods used across the two papers","top_k":5}'
-```
+From the repository root:
 
-## Retrieval evaluation
+\`\`\`bash
+docker compose up --build
+\`\`\`
 
-Prepare a JSONL file with manually verified `question`, `relevant_chunk_ids`, and optional `document_ids` fields. See [evaluation data format](evaluation/README.md).
+Open the frontend at http://localhost:3000 and API docs at http://localhost:8000/docs. The first embedding request downloads the configured FastEmbed model. Docker currently starts the API with evidence-only generation; configure a model provider in the compose environment to enable generated answers and model-assisted preprocessing.
 
-From `backend/`, run:
+## Evaluation
 
-```bash
-python scripts/evaluate_retrieval.py --dataset evaluation/my_queries.jsonl --top-k 5
-```
-
-The script evaluates the M1 single-query hybrid retriever and reports Recall@K, Precision@K, MRR, and nDCG@K. The paired M1-vs-M2 experiment is available through `scripts/evaluate_adaptive.py`; see [the evaluation guide](evaluation/README.md) for its candidate-budget caveats and required human labels. No representative benchmark results have been published yet. These are not benchmark results until a representative, reviewed dataset has been labelled and evaluated.
+Create a JSONL dataset with manually reviewed \`question\`, \`relevant_chunk_ids\`, and optional \`document_ids\`. See [evaluation data format](evaluation/README.md). The existing scripts report retrieval metrics, but meaningful performance claims require a representative, labelled corpus and paired runs. CI unit tests are software checks, not a model benchmark.
 
 ## Current limitations
 
-- PDF text extraction only; scanned/image-only PDFs are rejected with a clear message.
-- No OCR, visual retrieval, table extraction, or chart understanding yet.
-- Local SQLite persistence; no Qdrant/PostgreSQL yet.
-- Candidate retrieval currently loads indexed chunks into memory; suitable only for a small baseline corpus.
-- Page citations identify the source page for a retrieved chunk; claim-level citation validation is not yet implemented.
-- No authentication or multi-user isolation; do not expose this development server publicly.
+- PDF text extraction only. OCR, figure/image extraction, table/chart parsing and multimodal embeddings are not implemented.
+- No claim-level citation verification or automated evidence-sufficiency loop.
+- SQLite and in-memory candidate retrieval are intended for a local/small-corpus prototype.
+- No authentication or tenant isolation; do not expose this service publicly.

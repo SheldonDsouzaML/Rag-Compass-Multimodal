@@ -9,7 +9,6 @@ import argparse
 import json
 from pathlib import Path
 
-from rag_compass.config import Settings
 from rag_compass.embeddings import FastEmbedder
 from rag_compass.evaluation import mean_metrics, retrieval_metrics
 from rag_compass.retrieval import HybridRetriever
@@ -27,7 +26,8 @@ def load_records(path: Path) -> list[dict]:
             raise ValueError(f"Invalid JSON on line {line_number}: {exc}") from exc
         if not isinstance(record.get("question"), str) or not record["question"].strip():
             raise ValueError(f"Line {line_number} must contain a non-empty question.")
-        if not isinstance(record.get("relevant_chunk_ids"), list) or not record["relevant_chunk_ids"]:
+        relevant_ids = record.get("relevant_chunk_ids")
+        if not isinstance(relevant_ids, list) or not relevant_ids:
             raise ValueError(f"Line {line_number} must contain relevant_chunk_ids.")
         records.append(record)
     if not records:
@@ -72,7 +72,10 @@ def main() -> None:
         "top_k": args.top_k,
         "metrics": mean_metrics(metric_rows),
         "per_query": metric_rows,
-        "note": "Results are local measurements; record corpus, model, and commit with this report.",
+        "note": (
+            "Results are local measurements; record corpus, model, "
+            "and commit with this report."
+        ),
     }
     print(json.dumps(report, indent=2))
 
